@@ -1,31 +1,28 @@
 package com.horse.jk_bms.protocol
 
 class FrameStreamDecoder {
-    private val bytes = ByteArray(BmsConstants.FRAME_SIZE * 4)
-    var bufferedBytes: Int = 0
-        private set
+    private var buffer = ByteArray(0)
+    val bufferedBytes: Int get() = buffer.size
 
-    fun append(chunk: ByteArray) {
-        for (byte in chunk) {
-            if (bufferedBytes == bytes.size) discard(1)
-            bytes[bufferedBytes++] = byte
-        }
+    fun clear() {
+        buffer = ByteArray(0)
     }
 
-    fun poll(): RawFrame? {
-        val found = FrameDecoder.findFrameInBuffer(bytes.copyOf(bufferedBytes))
-        if (found != null) {
-            discard(found.second)
-            return found.first
+    fun append(bytes: ByteArray): List<RawFrame> {
+        val frames = mutableListOf<RawFrame>()
+        for (chunk in bytes.asList().chunked(BmsConstants.FRAME_SIZE)) {
+            buffer += chunk.toByteArray()
+            while (buffer.size >= BmsConstants.FRAME_SIZE) {
+                val found = FrameDecoder.findFrameInBuffer(buffer)
+                if (found != null) {
+                    frames += found.first
+                    buffer = buffer.copyOfRange(found.second, buffer.size)
+                } else {
+                    buffer = buffer.takeLast(BmsConstants.FRAME_SIZE - 1).toByteArray()
+                    break
+                }
+            }
         }
-        if (bufferedBytes >= BmsConstants.FRAME_SIZE) {
-            discard(bufferedBytes - BmsConstants.FRAME_SIZE + 1)
-        }
-        return null
-    }
-
-    private fun discard(count: Int) {
-        bytes.copyInto(bytes, 0, count, bufferedBytes)
-        bufferedBytes -= count
+        return frames
     }
 }

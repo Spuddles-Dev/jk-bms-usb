@@ -1,6 +1,8 @@
+> Historical branch notes. Check [build status](../JkBmsApp/BUILD_STATUS.md) for the integrated monitoring preview. Earlier test counts and checklists apply only to the development branch.
+
 # Software completion plan
 
-Version 1.1 implements the five software batches. See [validation results](../JkBmsApp/BUILD_STATUS.md#version-11-software-validation) for measured limits and remaining checks. Unchecked items have partial evidence or require publication.
+Version 1.1 implements the five software batches. See [validation results](../JkBmsApp/BUILD_STATUS.md) for measured limits and remaining checks. Unchecked items have partial evidence or require publication.
 
 The [original audit](development-plan-2026-09-10.md) tracks findings F01–F16. Phases 1–4 have a [recorded validation baseline](../JkBmsApp/BUILD_STATUS.md) of 376 JVM tests per variant, 21 tests per configured emulator and seven receiver tests. Keep the existing changes together in a recoverable checkpoint before implementation. Exclude credentials, generated builds and report databases.
 

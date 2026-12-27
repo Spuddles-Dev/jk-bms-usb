@@ -7,8 +7,6 @@ data class BmsRuntimeData(
     val maxVoltDelta: Float = 0f,
     val celMaxVol: Int = 0,
     val celMinVol: Int = 0,
-    val cellWireResStat: BooleanArray = BooleanArray(32),
-    val enableFlags: ByteArray = ByteArray(12),
     val cellWireRes: FloatArray = FloatArray(32),
     val tempMos: Float = 0f,
     val batVol: Float = 0f,
@@ -68,6 +66,8 @@ data class BmsRuntimeData(
     val chargeStatusTime: Int = 0,
     val chargeStatus2: Int = 0,
     val switchStatus: BooleanArray = BooleanArray(3),
+    val cellWireResStat: BooleanArray = BooleanArray(32),
+    val enableFlags: ByteArray = ByteArray(12),
 ) {
     val activeCellCount: Int get() = cellVoltages.count { it > 0f }
     val isCharging: Boolean get() = batCurrent > 0f

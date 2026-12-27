@@ -8,44 +8,39 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
-import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
 sealed class UsbEvent {
-    data class DeviceAttached(val deviceName: String) : UsbEvent()
-    data class DeviceDetached(val deviceName: String) : UsbEvent()
-}
-
-interface UsbEvents {
-    val events: Flow<UsbEvent>
+    data class DeviceAttached(val device: UsbDevice) : UsbEvent()
+    data class DeviceDetached(val device: UsbDevice) : UsbEvent()
 }
 
 @Singleton
-class UsbEventReceiver @Inject constructor(
-    @ApplicationContext private val context: Context,
-) : UsbEvents {
-    override val events: Flow<UsbEvent> = callbackFlow {
-        val receiver = object : BroadcastReceiver() {
+class UsbEventReceiver @Inject constructor() {
+    private val mutableEvents = MutableSharedFlow<UsbEvent>(extraBufferCapacity = 16)
+    val events = mutableEvents.asSharedFlow()
+    private var receiver: BroadcastReceiver? = null
+
+    fun register(context: Context) {
+        if (receiver != null) return
+        val created = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-                    ?: return
+                val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java) ?: return
                 when (intent.action) {
-                    UsbManager.ACTION_USB_DEVICE_ATTACHED -> trySend(UsbEvent.DeviceAttached(device.deviceName))
-                    UsbManager.ACTION_USB_DEVICE_DETACHED -> trySend(UsbEvent.DeviceDetached(device.deviceName))
+                    UsbManager.ACTION_USB_DEVICE_ATTACHED -> mutableEvents.tryEmit(UsbEvent.DeviceAttached(device))
+                    UsbManager.ACTION_USB_DEVICE_DETACHED -> mutableEvents.tryEmit(UsbEvent.DeviceDetached(device))
                 }
             }
         }
-        val filter = IntentFilter().apply {
-            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
-            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
-        }
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        awaitClose { context.unregisterReceiver(receiver) }
-    }.buffer(Channel.UNLIMITED)
+        ContextCompat.registerReceiver(
+            context, created, IntentFilter().apply {
+                addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+                addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+            }, ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        receiver = created
+    }
 }

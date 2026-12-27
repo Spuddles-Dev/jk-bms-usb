@@ -16,26 +16,31 @@ import javax.inject.Singleton
 class BmsRepository @Inject constructor(
     private val bmsConnection: BmsConnection,
 ) {
-    val sessionId = bmsConnection.sessionId
-    val loggingStatus = bmsConnection.loggingStatus
     val runtimeData: StateFlow<BmsRuntimeData?> = bmsConnection.runtimeData
     val config: StateFlow<BmsConfig?> = bmsConnection.config
     val deviceInfo: StateFlow<BmsDeviceInfo?> = bmsConnection.deviceInfo
     val faultInfo: StateFlow<BmsFaultInfo?> = bmsConnection.faultInfo
+    val sessionId = bmsConnection.sessionId
     val systemLog: StateFlow<BmsSystemLog?> = bmsConnection.systemLog
     val isConnected: StateFlow<Boolean> = bmsConnection.isConnected
     val isPolling: StateFlow<Boolean> = bmsConnection.isPolling
     val lastDataTimestamp: StateFlow<Long> = bmsConnection.lastDataTimestamp
-
-    val dataAgeSeconds = bmsConnection.dataAgeSeconds
-    val sessionState = bmsConnection.state
-    val devicesChanged = bmsConnection.devicesChanged
+    val sessionState = bmsConnection.sessionState
+    val dataAgeMs = bmsConnection.dataAgeMs
+    val loggingError = bmsConnection.loggingError
 
     fun listDevices(): List<UsbDeviceInfo> = bmsConnection.listDevices()
 
-    suspend fun connect(deviceInfo: UsbDeviceInfo): Result<Unit> = bmsConnection.connect(deviceInfo)
+    suspend fun connect(deviceInfo: UsbDeviceInfo): Result<Unit> {
+        val result = bmsConnection.connect(deviceInfo)
+        return result
+    }
 
-    suspend fun disconnect() = bmsConnection.disconnect()
+    suspend fun disconnect() {
+        bmsConnection.disconnect()
+    }
+
+    fun requestDisconnect() = bmsConnection.requestDisconnect()
 
     suspend fun refreshConfig(): Result<*> = bmsConnection.queryFrame(FrameCode.CONFIG_READ)
 
@@ -45,6 +50,5 @@ class BmsRepository @Inject constructor(
 
     suspend fun refreshSystemLog(): Result<*> = bmsConnection.queryFrame(FrameCode.SYSTEM_LOG)
 
-    suspend fun writeConfig(config: BmsConfig, expected: BmsConfig): Result<Unit> =
-        bmsConnection.writeConfig(config, expected)
+    suspend fun writeConfig(config: BmsConfig, baseline: BmsConfig): Result<Unit> = bmsConnection.writeConfig(config, baseline)
 }

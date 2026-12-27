@@ -56,7 +56,7 @@ object ConfigParser {
         val tmpBatDCHUTPR = FieldDecoder.readI8(data, 291)
 
         return BmsConfig(
-            rawValues = ConfigSchema.fields.associate { it.name to it.readRaw(data) },
+            rawPayload = data.copyOfRange(0, 293),
             volSmartSleep = volSmartSleep,
             volCellUV = volCellUV,
             volCellUVPR = volCellUVPR,

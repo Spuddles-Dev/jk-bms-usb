@@ -46,103 +46,13 @@ data class BmsConfig(
     val enableFlags: ByteArray = ByteArray(9),
     val tmpBatDCHUT: Int = 0,
     val tmpBatDCHUTPR: Int = 0,
-    internal val rawValues: Map<String, Long> = emptyMap(),
+    val rawPayload: ByteArray? = null,
 ) {
-    override fun equals(other: Any?): Boolean = this === other || (other is BmsConfig
-        && volSmartSleep.toBits() == other.volSmartSleep.toBits()
-        && volCellUV.toBits() == other.volCellUV.toBits()
-        && volCellUVPR.toBits() == other.volCellUVPR.toBits()
-        && volCellOV.toBits() == other.volCellOV.toBits()
-        && volCellOVPR.toBits() == other.volCellOVPR.toBits()
-        && volBalanTrig.toBits() == other.volBalanTrig.toBits()
-        && volSOCP100.toBits() == other.volSOCP100.toBits()
-        && volSOCP0.toBits() == other.volSOCP0.toBits()
-        && volCellRCV.toBits() == other.volCellRCV.toBits()
-        && volCellRFV.toBits() == other.volCellRFV.toBits()
-        && volSysPwrOff.toBits() == other.volSysPwrOff.toBits()
-        && timBatCOC.toBits() == other.timBatCOC.toBits()
-        && timBatCOCPDly == other.timBatCOCPDly
-        && timBatCOCPRDly == other.timBatCOCPRDly
-        && timBatDcOC.toBits() == other.timBatDcOC.toBits()
-        && timBatDcOCPDly == other.timBatDcOCPDly
-        && timBatDcOCPRDly == other.timBatDcOCPRDly
-        && timBatSCPRDly == other.timBatSCPRDly
-        && curBalanMax.toBits() == other.curBalanMax.toBits()
-        && tmpBatCOT.toBits() == other.tmpBatCOT.toBits()
-        && tmpBatCOTPR.toBits() == other.tmpBatCOTPR.toBits()
-        && tmpBatDcOT.toBits() == other.tmpBatDcOT.toBits()
-        && tmpBatDcOTPR.toBits() == other.tmpBatDcOTPR.toBits()
-        && tmpBatCUT.toBits() == other.tmpBatCUT.toBits()
-        && tmpBatCUTPR.toBits() == other.tmpBatCUTPR.toBits()
-        && tmpMosOT.toBits() == other.tmpMosOT.toBits()
-        && tmpMosOTPR.toBits() == other.tmpMosOTPR.toBits()
-        && cellCount == other.cellCount
-        && batChargeEn == other.batChargeEn
-        && batDischargeEn == other.batDischargeEn
-        && balanEn == other.balanEn
-        && capBatCell.toBits() == other.capBatCell.toBits()
-        && scpDelay == other.scpDelay
-        && volStartBalan.toBits() == other.volStartBalan.toBits()
-        && cellConWireRes.contentEquals(other.cellConWireRes)
-        && devAddr == other.devAddr
-        && dischrgPreChrgT == other.dischrgPreChrgT
-        && currentRange.toBits() == other.currentRange.toBits()
-        && switchStatus.contentEquals(other.switchStatus)
-        && tmpStartHeating == other.tmpStartHeating
-        && tmpStopHeating == other.tmpStopHeating
-        && timeSmartSleep == other.timeSmartSleep
-        && enableFlags.contentEquals(other.enableFlags)
-        && tmpBatDCHUT == other.tmpBatDCHUT
-        && tmpBatDCHUTPR == other.tmpBatDCHUTPR
-        && rawValues == other.rawValues)
+    override fun equals(other: Any?): Boolean = other is BmsConfig &&
+        com.horse.jk_bms.protocol.ConfigSchema.fields.all { it.get(this) == it.get(other) } &&
+        cellConWireRes.contentEquals(other.cellConWireRes) &&
+        switchStatus.contentEquals(other.switchStatus) && enableFlags.contentEquals(other.enableFlags)
 
-    override fun hashCode(): Int {
-        var result = 1
-        result = 31 * result + volSmartSleep.hashCode()
-        result = 31 * result + volCellUV.hashCode()
-        result = 31 * result + volCellUVPR.hashCode()
-        result = 31 * result + volCellOV.hashCode()
-        result = 31 * result + volCellOVPR.hashCode()
-        result = 31 * result + volBalanTrig.hashCode()
-        result = 31 * result + volSOCP100.hashCode()
-        result = 31 * result + volSOCP0.hashCode()
-        result = 31 * result + volCellRCV.hashCode()
-        result = 31 * result + volCellRFV.hashCode()
-        result = 31 * result + volSysPwrOff.hashCode()
-        result = 31 * result + timBatCOC.hashCode()
-        result = 31 * result + timBatCOCPDly.hashCode()
-        result = 31 * result + timBatCOCPRDly.hashCode()
-        result = 31 * result + timBatDcOC.hashCode()
-        result = 31 * result + timBatDcOCPDly.hashCode()
-        result = 31 * result + timBatDcOCPRDly.hashCode()
-        result = 31 * result + timBatSCPRDly.hashCode()
-        result = 31 * result + curBalanMax.hashCode()
-        result = 31 * result + tmpBatCOT.hashCode()
-        result = 31 * result + tmpBatCOTPR.hashCode()
-        result = 31 * result + tmpBatDcOT.hashCode()
-        result = 31 * result + tmpBatDcOTPR.hashCode()
-        result = 31 * result + tmpBatCUT.hashCode()
-        result = 31 * result + tmpBatCUTPR.hashCode()
-        result = 31 * result + tmpMosOT.hashCode()
-        result = 31 * result + tmpMosOTPR.hashCode()
-        result = 31 * result + cellCount.hashCode()
-        result = 31 * result + batChargeEn.hashCode()
-        result = 31 * result + batDischargeEn.hashCode()
-        result = 31 * result + balanEn.hashCode()
-        result = 31 * result + capBatCell.hashCode()
-        result = 31 * result + scpDelay.hashCode()
-        result = 31 * result + volStartBalan.hashCode()
-        result = 31 * result + cellConWireRes.contentHashCode()
-        result = 31 * result + devAddr.hashCode()
-        result = 31 * result + dischrgPreChrgT.hashCode()
-        result = 31 * result + currentRange.hashCode()
-        result = 31 * result + switchStatus.contentHashCode()
-        result = 31 * result + tmpStartHeating.hashCode()
-        result = 31 * result + tmpStopHeating.hashCode()
-        result = 31 * result + timeSmartSleep.hashCode()
-        result = 31 * result + enableFlags.contentHashCode()
-        result = 31 * result + tmpBatDCHUT.hashCode()
-        result = 31 * result + tmpBatDCHUTPR.hashCode()
-        return 31 * result + rawValues.hashCode()
-    }
+    override fun hashCode(): Int = 31 * cellConWireRes.contentHashCode() +
+        com.horse.jk_bms.protocol.ConfigSchema.fields.map { it.get(this) }.hashCode()
 }

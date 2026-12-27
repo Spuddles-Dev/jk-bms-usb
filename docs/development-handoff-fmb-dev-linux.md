@@ -1,3 +1,5 @@
+> Historical branch notes. Check [build status](../JkBmsApp/BUILD_STATUS.md) for the integrated monitoring preview. Earlier test counts and checklists apply only to the development branch.
+
 > Progress update, 12 September 2026: phases 1–2 and the phase-3 configuration software safeguards are implemented in this checkout. Continue with phase 4's bounded persistence work. Hardware layout/ACK acceptance remains unresolved; use `JkBmsApp/BUILD_STATUS.md` and the implementation progress at the end of `development-plan-2026-09-10.md` for current evidence. The handoff details below describe the earlier audit state.
 
 # Development handoff — fmb-dev-linux
@@ -62,4 +64,4 @@ Phase 4 persistence and the individual-user diagnostic receiver are implemented.
 
 ## Version 1.1 software handoff
 
-Phase 5 and the local software checks from Phase 6 are implemented. See [the checklist](software-completion.md) and [validation record](../JkBmsApp/BUILD_STATUS.md#version-11-software-validation). The app exports saved history while disconnected. Room v3 retains runtime diagnostic bits and removes stored passwords. Export headers changed, so update existing importers. The release smoke build uses a test key. Hosted Windows and Linux CI passed on commit 2e1d5c3. Physical acceptance remains open.
+Phase 5 and the local software checks from Phase 6 are implemented. See [the checklist](software-completion.md) and [validation record](../JkBmsApp/BUILD_STATUS.md). The app exports saved history while disconnected. Room v3 retains runtime diagnostic bits and removes stored passwords. Export headers changed, so update existing importers. The release smoke build uses a test key. Hosted Windows and Linux CI passed on commit 2e1d5c3. Physical acceptance remains open.

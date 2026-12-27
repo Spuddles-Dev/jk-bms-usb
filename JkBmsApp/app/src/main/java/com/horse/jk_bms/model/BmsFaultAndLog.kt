@@ -26,6 +26,7 @@ data class BmsFaultInfo(
     val beginIndex: Int = 0,
     val count: Int = 0,
     val records: List<FaultRecord> = emptyList(),
+    val advertisedCount: Int = count,
 )
 
 data class BmsSystemLog(

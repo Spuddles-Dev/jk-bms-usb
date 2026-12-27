@@ -7,6 +7,8 @@ import com.horse.jk_bms.data.local.entity.DeviceInfoEntity
 
 @Dao
 interface DeviceInfoDao {
+    @Query("DELETE FROM device_info WHERE timestamp < :before")
+    suspend fun deleteOlderThan(before: Long): Int
     @Insert
     suspend fun insert(entity: DeviceInfoEntity): Long
 
@@ -15,6 +17,4 @@ interface DeviceInfoDao {
 
     @Query("SELECT * FROM device_info ORDER BY timestamp DESC LIMIT 1")
     suspend fun getLatest(): DeviceInfoEntity?
-    @Query("SELECT * FROM device_info WHERE sessionId = :sessionId AND deviceId = :deviceId ORDER BY id DESC LIMIT 1")
-    suspend fun getLatestForSession(sessionId: String, deviceId: String): DeviceInfoEntity?
 }

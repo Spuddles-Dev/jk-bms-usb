@@ -7,15 +7,14 @@ import com.horse.jk_bms.data.local.entity.RuntimeDataEntity
 
 @Dao
 interface RuntimeDataDao {
+    @Query("SELECT COUNT(*) FROM runtime_data WHERE timestamp >= :from")
+    suspend fun exportCount(from: Long): Long
+
     @Query("SELECT MAX(id) FROM runtime_data")
-    suspend fun lastId(): Long?
+    suspend fun latestId(): Long?
 
-    @Query("SELECT COUNT(*) FROM runtime_data WHERE timestamp >= :from AND id <= :end")
-    suspend fun exportCount(from: Long, end: Long): Int
-
-    @Query("SELECT * FROM runtime_data WHERE timestamp >= :from AND id > :after AND id <= :end ORDER BY id LIMIT 256")
-    suspend fun page(from: Long, after: Long, end: Long): List<RuntimeDataEntity>
-
+    @Query("SELECT * FROM runtime_data WHERE timestamp >= :from AND id > :afterId AND id <= :throughId AND (:session IS NULL OR sessionId = :session) ORDER BY id LIMIT 500")
+    suspend fun page(from: Long, throughId: Long, afterId: Long, session: String?): List<RuntimeDataEntity>
     @Insert
     suspend fun insert(entity: RuntimeDataEntity): Long
 

@@ -22,6 +22,7 @@ import com.horse.jk_bms.viewmodel.ConnectionViewModel
 @Composable
 fun ConnectionScreen(
     onConnected: () -> Unit,
+    onHistory: () -> Unit = {},
     viewModel: ConnectionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
@@ -62,9 +63,10 @@ fun ConnectionScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             OutlinedButton(onClick = { export = true }) { Text("Export saved history") }
+            TextButton(onClick = onHistory) { Text("Browse session history") }
             DiagnosticsCard()
             Spacer(modifier = Modifier.height(16.dp))
-            if (state.permissionPending) {
+            if (state.isConnecting) {
                 Text("Allow USB access in the Android permission dialog")
                 Spacer(modifier = Modifier.height(16.dp))
             }

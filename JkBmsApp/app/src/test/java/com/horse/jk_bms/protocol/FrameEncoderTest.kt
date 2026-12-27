@@ -1,7 +1,7 @@
 package com.horse.jk_bms.protocol
 
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
+import com.horse.jk_bms.model.BmsConfig
+import org.junit.Assert.*
 import org.junit.Test
 
 class FrameEncoderTest {
@@ -62,11 +62,9 @@ class FrameEncoderTest {
 
     @Test
     fun testBuildConfigWrite() {
-        val config = validConfig().copy(
-            volSmartSleep = 3.3f,
+        val config = BmsConfig(
+            volSmartSleep = 45.5f,
             volCellUV = 2.8f,
-            volCellUVPR = 2.9f,
-            volCellOVPR = 3.5f,
             volCellOV = 3.65f,
             cellCount = 20L,
             capBatCell = 100.0f,
@@ -85,18 +83,18 @@ class FrameEncoderTest {
 
     @Test
     fun testBuildConfigWriteVoltageScaling() {
-        val config = validConfig().copy(volSmartSleep = 3.3f)
+        val config = BmsConfig(volSmartSleep = 45.5f)
         
         val frame = FrameEncoder.buildConfigWrite(config, 0)
         
         val voltageBytes = frame.copyOfRange(BmsConstants.DATA_OFFSET, BmsConstants.DATA_OFFSET + 4)
         val encodedValue = FieldDecoder.readU32(voltageBytes, 0) * 0.001f
-        assertEquals("Voltage should be scaled by 0.001", 3.3f, encodedValue, 0.001f)
+        assertEquals("Voltage should be scaled by 0.001", 45.5f, encodedValue, 0.001f)
     }
 
     @Test
     fun testBuildConfigWriteCurrentScaling() {
-        val config = validConfig().copy(timBatCOC = 50.5f)
+        val config = BmsConfig(timBatCOC = 50.5f)
         
         val frame = FrameEncoder.buildConfigWrite(config, 0)
         
@@ -107,7 +105,7 @@ class FrameEncoderTest {
 
     @Test
     fun testBuildConfigWriteTemperatureScaling() {
-        val config = validConfig().copy(tmpBatCOT = 65.5f)
+        val config = BmsConfig(tmpBatCOT = 65.5f)
         
         val frame = FrameEncoder.buildConfigWrite(config, 0)
         
@@ -118,7 +116,7 @@ class FrameEncoderTest {
 
     @Test
     fun testBuildConfigWriteChecksum() {
-        val config = validConfig().copy()
+        val config = BmsConfig()
         val frame = FrameEncoder.buildConfigWrite(config, 0)
         
         val calculatedChecksum = Checksum.calculate(frame)
@@ -128,7 +126,7 @@ class FrameEncoderTest {
     @Test
     fun testBuildConfigWriteWireResistanceArray() {
         val resistances = FloatArray(32) { it * 0.001f }
-        val config = validConfig().copy(cellConWireRes = resistances)
+        val config = BmsConfig(cellConWireRes = resistances)
         
         val frame = FrameEncoder.buildConfigWrite(config, 0)
         
@@ -141,7 +139,7 @@ class FrameEncoderTest {
 
     @Test
     fun testBuildConfigWriteSwitchSettings() {
-        val config = validConfig().copy(
+        val config = BmsConfig(
             batChargeEn = 1L,
             batDischargeEn = 1L,
             balanEn = 0L

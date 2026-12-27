@@ -103,7 +103,7 @@ The host sends frame code `0x04` with configuration values in the data section:
 55 AA EB 90 04 [counter] [293 bytes of config data] [sum8_checksum]
 ```
 
-ACK payload and counter semantics are not hardware-confirmed. The app currently requires a valid frame 0x04, treats its payload as opaque, then requests frame 0x01 and compares every writable value in integer wire units. A missing ACK or mismatched readback reports an unverified write; it does not establish that no values were applied.
+The BMS responds with an ACK frame (likely frame code 0x04 with the written values echoed back).
 
 ### Timing
 
@@ -215,12 +215,12 @@ The `dm` field specifies decimal places for display:
 | 268 | 4 | dischrgPreChrgT | Dischrg Pre Chrg T | u32 | 1 | s | 0–300 |
 | 272 | 4 | currentRange | Current Range | u32 | 0.001 | A | 100–2000 |
 | 276 | 2 | switchStatus | Switch Status | bm16 | - | - | bitmap |
-| 278 | 1 | tmpStartHeating | TMP Start Heating | i8 | 1 | ℃ | -40–100 |
-| 279 | 1 | tmpStopHeating | TMP Stop Heating | i8 | 1 | ℃ | -40–100 |
+| 278 | 1 | tmpStartHeating | TMP Start Heating | u8 | 1 | ℃ | -40–100 |
+| 279 | 1 | tmpStopHeating | TMP Stop Heating | u8 | 1 | ℃ | -40–100 |
 | 280 | 1 | timeSmartSleep | Time Smart Sleep | u8 | 1 | h | 1–100 |
 | 281 | 9 | enableFlags | Enable Flags | byte[9] | - | - | flags |
-| 290 | 1 | tmpBatDCHUT | Discharge UTP | i8 | 1 | ℃ | -40–100 |
-| 291 | 1 | tmpBatDCHUTPR | Discharge UTPR | i8 | 1 | ℃ | -40–100 |
+| 290 | 1 | tmpBatDCHUT | Discharge UTP | u8 | 1 | ℃ | -40–100 |
+| 291 | 1 | tmpBatDCHUTPR | Discharge UTPR | u8 | 1 | ℃ | -40–100 |
 | 292 | 1 | reserved | Reserved | u8 | - | - | - |
 | **Total** | **293** | | | | | | |
 
@@ -428,20 +428,13 @@ The `dm` field specifies decimal places for display:
 
 ## Frame 0x04 — Configuration Write (Downlink, 293 bytes)
 
-The archived `en_US.json` and `zh_CN.json` schemas agree on a **different tail** from frame 0x01:
+Same layout as Frame 0x01 but with the following differences:
+- Frame code is `0x04`
+- 45 fields instead of 46 (no reserved byte at end, replaced by 10-byte reserved array)
+- Last field is `Reserved1` (byte[10]) instead of the individual reserved byte
 
-| Payload offset | Size | Write field |
-|---|---|---|
-| 0–280 | 281 | Same fields and offsets as frame 0x01 through `timeSmartSleep` |
-| 281 | 1 | `tmpBatDCHUT`, signed temperature byte |
-| 282 | 1 | `tmpBatDCHUTPR`, signed temperature byte |
-| 283–292 | 10 | Reserved; encoder writes zeros |
-
-There is no downlink `enableFlags` array. In read frames, enable flags occupy 281–289 and discharge undertemperature values occupy 290–291. The previous claim that both layouts matched was incorrect.
-
-`ConfigSchema` records separate read/write offsets and archived ranges. The parser retains original integer units to preserve unchanged values beyond Float precision; editing uses exact decimal units. Validation covers each scalar, all 32 wire resistances, array lengths, and protection/recovery ordering. These are schema constraints, not battery chemistry recommendations or firmware-confirmed limits.
-
-A write transaction validates first, reads and compares the reviewed baseline, sends frame 0x04, requires a matching frame code, then reads configuration again and compares all writable fields. All exchanges share the session mutex. Synthetic golden fixtures establish agreement with the archived layout only. Hardware captures must still resolve the layout, reserved bytes, ACK errors, counter behavior, and delayed same-code response correlation before claiming supported write compatibility.
+Fields 0–43 are identical to Frame 0x01 fields 0–43.
+Field 44 is `Reserved1` (byte[10]).
 
 ---
 

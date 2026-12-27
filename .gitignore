@@ -27,5 +27,10 @@ JkBmsApp/.cxx/
 .worktrees/
 .idea/
 
+dist/
+*.jks
+*.keystore
+*.password.dpapi
+
 __pycache__/
 *.pyc
