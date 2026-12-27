@@ -31,3 +31,6 @@ dist/
 *.jks
 *.keystore
 *.password.dpapi
+
+__pycache__/
+*.pyc

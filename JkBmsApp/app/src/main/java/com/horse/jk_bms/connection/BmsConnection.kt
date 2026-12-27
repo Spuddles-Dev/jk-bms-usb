@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.SystemClock
 import com.horse.jk_bms.BuildConfig
 import com.horse.jk_bms.data.repository.DataLogRepository
+import com.horse.jk_bms.diagnostics.Diagnostics
+import com.horse.jk_bms.diagnostics.DiagnosticCode
 import com.horse.jk_bms.diagnostics.ProtocolTrace
 import com.horse.jk_bms.model.BmsConfig
 import com.horse.jk_bms.model.BmsDeviceInfo
@@ -73,6 +75,8 @@ class BmsConnection @Inject constructor(
     val faultInfo = faults.asStateFlow()
     private val logs = MutableStateFlow<BmsSystemLog?>(null)
     val systemLog = logs.asStateFlow()
+    private val currentSession = MutableStateFlow<String?>(null)
+    val sessionId = currentSession.asStateFlow()
     private val connected = MutableStateFlow(false)
     val isConnected = connected.asStateFlow()
     private val polling = MutableStateFlow(false)
@@ -99,10 +103,12 @@ class BmsConnection @Inject constructor(
 
     init {
         usbEvents.register(context)
+        scope.launch { sessionState.collect { Diagnostics.record(DiagnosticCode.CONNECTION, it.name) } }
         writer = scope.launch {
             for (operation in logging) {
                 try { operation(); logError.value = null } catch (error: Exception) {
                     if (error is CancellationException) throw error
+                    Diagnostics.record(DiagnosticCode.STORAGE_ERROR, "HISTORY", error)
                     logError.value = "Recording paused: ${error.message ?: "storage error"}"
                 }
             }
@@ -152,6 +158,7 @@ class BmsConnection @Inject constructor(
             val result = exchanges.withLock { transport.connect(info) }
             if (result.isFailure) {
                 state.value = SessionState.DISCONNECTED
+                Diagnostics.record(DiagnosticCode.USB_ERROR, "CONNECT", result.exceptionOrNull())
                 mutableEvents.tryEmit(BmsEvent.Error(result.exceptionOrNull()?.message ?: "Connection failed"))
                 return@withLock result
             }
@@ -160,10 +167,12 @@ class BmsConnection @Inject constructor(
             connected.value = true
             val sessionId = UUID.randomUUID().toString()
             logging.send { dataLogRepository.startSession(sessionId, "usb:${info.device.vendorId}:${info.device.productId}:${info.serial.orEmpty()}:${info.portIndex}") }
+            currentSession.value = sessionId
             startPolling()
             Result.success(Unit)
         } catch (error: CancellationException) {
             transport.disconnect()
+            currentSession.value = null
             connected.value = false
             state.value = SessionState.DISCONNECTED
             throw error
@@ -195,6 +204,7 @@ class BmsConnection @Inject constructor(
         exchanges.withLock {
             generation++
             transport.disconnect()
+            currentSession.value = null
             connected.value = false
             polling.value = false
             state.value = finalState
@@ -217,11 +227,16 @@ class BmsConnection @Inject constructor(
             try {
                 queryFrame(FrameCode.DEVICE_INFO)
                 queryFrame(FrameCode.CONFIG_READ)
+                var heartbeat = SystemClock.elapsedRealtime()
                 var cycles = 0
                 var failures = 0
                 while (isActive && connected.value) {
                     val result = queryFrame(FrameCode.RUNTIME_DATA)
                     failures = if (result.isFailure) failures + 1 else 0
+                    if (SystemClock.elapsedRealtime() - heartbeat >= 60000) {
+                        heartbeat = SystemClock.elapsedRealtime()
+                        Diagnostics.record(DiagnosticCode.HEARTBEAT, "USB_SESSION", value = cycles.toLong())
+                    }
                     if (cycles++ % 20 == 0) queryFrame(FrameCode.FAULT_INFO)
                     if (cycles % 600 == 0) log { dataLogRepository.cleanup() }
                     if (failures >= 5) {
@@ -236,6 +251,9 @@ class BmsConnection @Inject constructor(
     }
 
     suspend fun queryFrame(code: FrameCode): Result<*> {
+        if (code == FrameCode.CONFIG_WRITE) {
+            return Result.failure<Nothing>(IllegalArgumentException("Use the verified configuration transaction"))
+        }
         val epoch = generation
         return exchanges.withLock {
             if (!connected.value || epoch != generation) return@withLock Result.failure<Nothing>(IOException("Session disconnected"))
@@ -270,6 +288,7 @@ class BmsConnection @Inject constructor(
                 Result.success(parsed)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
+                Diagnostics.record(DiagnosticCode.USB_ERROR, code.name, error)
                 mutableEvents.tryEmit(BmsEvent.Error(error.message ?: "Request failed"))
                 Result.failure<Nothing>(error)
             }
@@ -282,11 +301,14 @@ class BmsConnection @Inject constructor(
         }
         if (!connected.value) return@withLock Result.failure(IOException("Disconnected"))
         try {
+            Diagnostics.record(DiagnosticCode.WRITE_START, "CONFIG_WRITE")
             val applied = ConfigWriteVerifier.write(transport, requested, baseline) { counter++ }
+            Diagnostics.record(DiagnosticCode.WRITE_VERIFIED, "CONFIG_WRITE")
             settings.value = applied
             log { dataLogRepository.logWrite(baseline, applied, "verified") }
             Result.success(Unit)
         } catch (error: Exception) {
+            Diagnostics.record(DiagnosticCode.WRITE_FAILED, "CONFIG_WRITE", error)
             log { dataLogRepository.logWrite(baseline, requested, "uncertain: ${error.message}") }
             if (error is CancellationException) throw error
             Result.failure(error)
@@ -294,7 +316,10 @@ class BmsConnection @Inject constructor(
     }
 
     private fun log(operation: suspend () -> Unit) {
-        if (!logging.trySend(operation).isSuccess) logError.value = "Recording queue full; some samples were not saved"
+        if (!logging.trySend(operation).isSuccess) {
+            Diagnostics.record(DiagnosticCode.LOG_DROPPED, "HISTORY")
+            logError.value = "Recording queue full; some samples were not saved"
+        }
     }
 
     suspend fun close() {

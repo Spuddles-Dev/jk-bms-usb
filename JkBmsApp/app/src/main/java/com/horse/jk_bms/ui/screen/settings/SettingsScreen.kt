@@ -53,6 +53,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DiagnosticsCard()
             if (state.config == null) {
                 Text("Connect to a BMS to read settings")
                 return@Column

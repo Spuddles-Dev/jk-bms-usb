@@ -9,7 +9,7 @@ $projectDirectory = Join-Path $repositoryRoot 'JkBmsApp'
 $keystore = Join-Path $SigningDirectory 'tester-release.jks'
 $passwordFile = Join-Path $SigningDirectory 'tester-release.password.dpapi'
 $keyAlias = 'jk-bms-tester-release'
-$versionName = '1.1.0-preview.1'
+$versionName = '1.1.0-preview.2'
 $outputDirectory = Join-Path $repositoryRoot "dist/$versionName"
 
 function Invoke-Checked {
@@ -36,7 +36,7 @@ if (-not $SkipBuild) {
 $unsignedApk = Join-Path $projectDirectory 'app/build/outputs/apk/release/app-release-unsigned.apk'
 if (-not (Test-Path $unsignedApk)) { throw "Missing unsigned release APK: $unsignedApk" }
 $apkMetadata = Get-Content -LiteralPath (Join-Path (Split-Path $unsignedApk -Parent) 'output-metadata.json') -Raw | ConvertFrom-Json
-if ($apkMetadata.elements[0].versionName -ne $versionName -or $apkMetadata.elements[0].versionCode -ne 2) {
+if ($apkMetadata.elements[0].versionName -ne $versionName -or $apkMetadata.elements[0].versionCode -ne 3) {
     throw 'APK version differs from the packaging script. Rebuild the release and keep both version declarations in sync.'
 }
 if ((Test-Path $keystore) -ne (Test-Path $passwordFile)) {
@@ -88,7 +88,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Cannot determine source commit.' }
     [ordered]@{
         versionName = $versionName
-        versionCode = 2
+        versionCode = 3
         commit = $commit.Trim()
         builtAtUtc = [DateTime]::UtcNow.ToString('o')
         apk = $apkName

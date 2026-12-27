@@ -10,8 +10,11 @@ object JsonFormatter {
     fun faultRow(e: FaultRecordEntity): JSONObject = JSONObject().apply {
         put("observed_timestamp_ms", e.timestamp)
         put("observed_timestamp_utc", CsvFormatter.utc(e.timestamp))
-        put("device_id", e.deviceId)
+        put("device_id", exportDeviceId(e.deviceId))
         put("session_id", e.sessionId)
+        put("id", e.id)
+        put("source_index", e.sourceIndex ?: JSONObject.NULL)
+        put("rtc_epoch", if (e.sourceIndex == null) JSONObject.NULL else e.rtcEpoch)
         put("bms_rtc_count", e.rtcCount)
         put("log_code", e.logCode)
         put("switch_flags", JSONArray(Converters.toBooleanArray(e.switchSta).toList()))
@@ -30,9 +33,14 @@ object JsonFormatter {
     }
 
     fun runtimeRow(e: RuntimeDataEntity): JSONObject = JSONObject().apply {
+        put("id", e.id)
+        put("max_volt_cell", e.celMaxVol)
+        put("min_volt_cell", e.celMinVol)
+        put("cycle_count", e.socCycleCount)
+        put("battery_type", e.batteryType)
         put("timestamp_ms", e.timestamp)
         put("timestamp_utc", CsvFormatter.utc(e.timestamp))
-        put("device_id", e.deviceId)
+        put("device_id", exportDeviceId(e.deviceId))
         put("session_id", e.sessionId)
         put("battery_voltage_V", e.batVol)
         put("current_A", e.batCurrent)

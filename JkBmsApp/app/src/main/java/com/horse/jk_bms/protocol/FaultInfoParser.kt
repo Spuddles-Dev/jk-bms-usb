@@ -26,6 +26,7 @@ object FaultInfoParser {
         return BmsFaultInfo(
             beginIndex = beginIndex,
             count = records.size,
+            advertisedCount = count,
             records = records,
         )
     }

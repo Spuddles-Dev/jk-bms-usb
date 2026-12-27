@@ -7,6 +7,9 @@ import com.horse.jk_bms.data.local.entity.RuntimeDataEntity
 
 @Dao
 interface RuntimeDataDao {
+    @Query("SELECT COUNT(*) FROM runtime_data WHERE timestamp >= :from")
+    suspend fun exportCount(from: Long): Long
+
     @Query("SELECT MAX(id) FROM runtime_data")
     suspend fun latestId(): Long?
 

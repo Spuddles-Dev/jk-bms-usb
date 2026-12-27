@@ -35,7 +35,7 @@ fun DashboardScreen(
     val runtimeData by viewModel.runtimeData.collectAsState()
     val isConnected by viewModel.isConnected.collectAsState()
     val lastDataTimestamp by viewModel.lastDataTimestamp.collectAsState()
-    var showExportDialog by remember { mutableStateOf(false) }
+    var showExportDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     val ageMs by viewModel.dataAgeMs.collectAsState()
     val sessionState by viewModel.sessionState.collectAsState()

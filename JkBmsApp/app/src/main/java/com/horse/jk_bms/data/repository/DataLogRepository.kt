@@ -26,6 +26,8 @@ class DataLogRepository @Inject constructor(private val db: JkBmsDatabase) {
     private val mutex = Mutex()
     private var sessionId = ""
     private var deviceId = ""
+    private var lastRtc: Long? = null
+    private var rtcEpoch = 0L
     private var lastConfig: ConfigEntity? = null
     private var lastDevice: DeviceInfoEntity? = null
     private var lastLog: SystemLogEntity? = null
@@ -37,6 +39,8 @@ class DataLogRepository @Inject constructor(private val db: JkBmsDatabase) {
     suspend fun startSession(id: String, adapterIdentity: String) = mutex.withLock {
         sessionId = id
         deviceId = adapterIdentity
+        lastRtc = null
+        rtcEpoch = 0L
         lastConfig = null
         lastDevice = null
         lastLog = null
@@ -55,6 +59,8 @@ class DataLogRepository @Inject constructor(private val db: JkBmsDatabase) {
     suspend fun logRuntimeData(data: BmsRuntimeData, observedAt: Long = System.currentTimeMillis()) = mutex.withLock {
         if (sessionId.isNotEmpty()) {
             ensureSession()
+            if (lastRtc?.let { data.rtcCounter < it } == true) rtcEpoch++
+            lastRtc = data.rtcCounter
             db.runtimeDataDao().insert(data.toEntity().copy(timestamp = observedAt, sessionId = sessionId, deviceId = deviceId))
         }
     }
@@ -73,10 +79,23 @@ class DataLogRepository @Inject constructor(private val db: JkBmsDatabase) {
         if (sessionId.isEmpty()) return@withLock
         ensureSession()
         val sanitized = info.copy(bluetoothPwd = "", settingPassword = "")
-        if (info.deviceSN.isNotBlank()) deviceId = "bms:${info.deviceSN}"
+        if (info.deviceSN.isNotBlank()) {
+            val reported = "bms:${info.deviceSN}"
+            if (deviceId != reported) {
+                if (!deviceId.startsWith("bms:")) {
+                    db.maintenanceDao().identifySession(sessionId, deviceId, reported)
+                } else {
+                    rtcEpoch++
+                    lastRtc = null
+                    lastConfig = null
+                    lastLog = null
+                }
+                deviceId = reported
+            }
+        }
         val name = db.sessionDao().nameForDevice(deviceId) ?: "Battery ${info.deviceSN.ifBlank { "USB" }}"
         db.sessionDao().identify(sessionId, deviceId, info.softwareVersion, name)
-        val comparable = sanitized.toEntity().copy(id = 0, timestamp = 0, sessionId = "", deviceId = "")
+        val comparable = sanitized.toEntity().copy(id = 0, timestamp = 0, oddRunTime = 0, sessionId = "", deviceId = "")
         if (comparable != lastDevice) {
             db.deviceInfoDao().insert(sanitized.toEntity().copy(sessionId = sessionId, deviceId = deviceId))
             lastDevice = comparable
@@ -87,8 +106,10 @@ class DataLogRepository @Inject constructor(private val db: JkBmsDatabase) {
         if (sessionId.isEmpty()) return@withLock
         ensureSession()
         val fresh = info.records.mapIndexedNotNull { index, record ->
-            val key = "${info.beginIndex + index}:${gson.toJson(record)}"
-            if (key in seenFaults) null else key to record.toEntity().copy(sessionId = sessionId, deviceId = deviceId, eventKey = key)
+            val sourceIndex = (info.beginIndex + index) and 0xffff
+            val key = "$rtcEpoch:$sourceIndex:${gson.toJson(record)}"
+            if (key in seenFaults) null else key to record.toEntity().copy(sessionId = sessionId, deviceId = deviceId,
+                sourceIndex = sourceIndex, rtcEpoch = rtcEpoch, eventKey = key)
         }
         db.faultDao().insertAll(fresh.map { it.second })
         fresh.forEach { seenFaults.add(it.first) }
@@ -127,6 +148,14 @@ class DataLogRepository @Inject constructor(private val db: JkBmsDatabase) {
     suspend fun getAllDeviceInfo(): List<DeviceInfoEntity> = db.deviceInfoDao().getAll()
     suspend fun getAllSystemLogs(): List<SystemLogEntity> = db.systemLogDao().getAll()
     suspend fun getRuntimeDataCount(): Int = db.runtimeDataDao().count()
+    suspend fun runtimeWindow(from: Long) = db.withTransaction {
+        latestRuntimeId() to db.runtimeDataDao().exportCount(from)
+    }
+
+    suspend fun faultWindow() = db.withTransaction {
+        latestFaultId() to db.faultDao().exportCount()
+    }
+
     suspend fun runtimePage(from: Long, throughId: Long, afterId: Long, session: String? = null): List<RuntimeDataEntity> =
         db.runtimeDataDao().page(from, throughId, afterId, session)
     suspend fun latestRuntimeId(): Long = db.runtimeDataDao().latestId() ?: 0
@@ -145,11 +174,7 @@ class DataLogRepository @Inject constructor(private val db: JkBmsDatabase) {
 
     private suspend fun cleanupInternal() = db.withTransaction {
         val cutoff = System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000L
-        db.runtimeDataDao().deleteOlderThan(cutoff)
-        db.configDao().deleteOlderThan(cutoff)
-        db.deviceInfoDao().deleteOlderThan(cutoff)
-        db.faultDao().deleteOlderThan(cutoff)
-        db.systemLogDao().deleteOlderThan(cutoff)
+        db.maintenanceDao().prune(cutoff, 1_000_000, 10_000, 50_000, 10_000)
         db.sessionDao().cleanup(cutoff, sessionId)
         db.sessionDao().cleanupAudit(cutoff)
     }

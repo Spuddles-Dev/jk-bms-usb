@@ -6,6 +6,8 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+fun buildString(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "com.horse.jk_bms"
     compileSdk = 36
@@ -14,8 +16,10 @@ android {
         applicationId = "com.horse.jk_bms"
         minSdk = 21
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0-preview.1"
+        versionCode = 3
+        versionName = "1.1.0-preview.2"
+        buildConfigField("String", "DIAGNOSTICS_URL", buildString(providers.environmentVariable("JK_BMS_DIAGNOSTICS_URL").getOrElse("")))
+        buildConfigField("String", "DIAGNOSTICS_WRITE_TOKEN", buildString(providers.environmentVariable("JK_BMS_DIAGNOSTICS_TOKEN").getOrElse("")))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "CONFIG_WRITES_VERIFIED", "false")
     }
@@ -50,6 +54,8 @@ android {
 }
 
 dependencies {
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    androidTestImplementation("androidx.work:work-testing:2.9.1")
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
 

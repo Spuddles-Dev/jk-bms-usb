@@ -27,7 +27,7 @@ object DatabaseModule {
             context,
             JkBmsDatabase::class.java,
             "jk-bms-db",
-        ).addMigrations(DatabaseMigrations.FROM_1_TO_2).build()
+        ).addMigrations(DatabaseMigrations.FROM_1_TO_2, DatabaseMigrations.FROM_2_TO_4, DatabaseMigrations.FROM_3_TO_4).build()
     }
 
     @Provides

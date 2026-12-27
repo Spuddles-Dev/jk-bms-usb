@@ -27,11 +27,12 @@ import com.horse.jk_bms.data.local.entity.SystemLogEntity
         SessionEntity::class,
         WriteAuditEntity::class,
     ],
-    version = 2,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class JkBmsDatabase : RoomDatabase() {
+    abstract fun maintenanceDao(): com.horse.jk_bms.data.local.dao.MaintenanceDao
     abstract fun sessionDao(): SessionDao
     abstract fun runtimeDataDao(): RuntimeDataDao
     abstract fun configDao(): ConfigDao

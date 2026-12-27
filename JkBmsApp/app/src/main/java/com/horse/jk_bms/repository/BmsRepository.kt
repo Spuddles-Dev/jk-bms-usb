@@ -20,6 +20,7 @@ class BmsRepository @Inject constructor(
     val config: StateFlow<BmsConfig?> = bmsConnection.config
     val deviceInfo: StateFlow<BmsDeviceInfo?> = bmsConnection.deviceInfo
     val faultInfo: StateFlow<BmsFaultInfo?> = bmsConnection.faultInfo
+    val sessionId = bmsConnection.sessionId
     val systemLog: StateFlow<BmsSystemLog?> = bmsConnection.systemLog
     val isConnected: StateFlow<Boolean> = bmsConnection.isConnected
     val isPolling: StateFlow<Boolean> = bmsConnection.isPolling

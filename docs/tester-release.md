@@ -1,10 +1,10 @@
-# JK-BMS USB 1.1.0-preview.1 — testing guide
+# JK-BMS USB 1.1.0-preview.2 — testing guide
 
 This signed, minified release build is a monitoring preview for JK-B2A20S20P USB systems. Configuration writes are disabled. Compatibility with a physical BMS, USB adapter and phone has not yet been established.
 
 ## Install
 
-Send the APK directly or the testing ZIP. Extract the ZIP before installing `jk-bms-usb-1.1.0-preview.1.apk`. On the phone, allow installation from the file/browser app used to open it, then install. Android 5.0/API 21 or newer and USB host/OTG support are required.
+Send the APK directly or the testing ZIP. Extract the ZIP before installing `jk-bms-usb-1.1.0-preview.2.apk`. On the phone, allow installation from the file/browser app used to open it, then install. Android 5.0/API 21 or newer and USB host/OTG support are required.
 
 Updates must use the same release signing key. An existing debug build uses a different key: export any wanted history before uninstalling it to install this release. Uninstalling removes local data. Future releases signed with this tester key can update this APK normally.
 

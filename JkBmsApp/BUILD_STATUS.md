@@ -1,4 +1,12 @@
-# Android build status — 9 October 2026
+# Android build status
+
+## 1.1.0-preview.2
+
+Room version 4 supports version 1, both version 2 layouts and the development branch’s version 3. The migration tests use exported schemas and synthetic records. [Pull request checks](https://github.com/Spuddles-Dev/jk-bms-usb/pull/1/checks) cover Linux, Windows and emulators on API 21, 25 and 35. The live HTTPS test requires a configured support build and skips in ordinary CI.
+
+Configuration writes remain disabled pending physical USB and BMS validation.
+
+## Earlier baseline — 9 October 2026
 
 The complete Gradle 8.13 wrapper is restored, including its JAR, Windows/POSIX launchers, executable Git mode and pinned distribution SHA-256. The wrapper JAR checksum matches Gradle's published 8.13 checksum: `81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f`.
 

@@ -1,6 +1,8 @@
 # JK-BMS USB
 
-An offline Android USB-OTG monitor for JK-B2A20S20P battery management systems, built with Kotlin and Jetpack Compose. This is a monitoring preview; physical BMS compatibility has not yet been validated.
+An Android USB-OTG monitor for JK-B2A20S20P battery management systems, built with Kotlin and Jetpack Compose. This is a monitoring preview; physical BMS compatibility has not yet been validated.
+
+Monitoring and history work offline. Standard builds keep technical diagnostics on the device. [Configured support builds](diagnostics_server/README.md) also send technical reports over HTTPS. Use **Technical diagnostics** on the connection or settings screen to disable reporting and clear pending reports.
 
 ## Features
 
@@ -9,7 +11,7 @@ An offline Android USB-OTG monitor for JK-B2A20S20P battery management systems, 
 - Cell sorting and pinning, wiring flags, fault history and on-demand system logs.
 - Local sessions, battery names, offline history and extrema-preserving charts for pack voltage, current, SOC, MOS temperature, cell delta and a selected cell.
 - Room schema migration, changed-snapshot recording, fault deduplication within a session, a bounded recording queue and seven-day retention for every history table.
-- Paged CSV/JSON exports with units, UTC time, session/device identity, per-cell values and distinct share files.
+- Offline, paged CSV/JSON exports with units, UTC time, session IDs and hashed device identifiers, per-cell values and distinct share files.
 - Named configuration backups and snapshot selection/comparison, complete numeric validation, raw input errors and dirty-field conflict detection.
 - User-enabled background USB monitoring with a persistent status notification, Stop action and deduplicated stale/disconnect/BMS-alarm alerts.
 - Bounded protocol capture export and a clearly labelled, separate offline replay viewer. Device-info frames containing credentials are excluded from traces; stored credentials are blanked.
@@ -33,7 +35,7 @@ On Linux/macOS use `./gradlew`. Instrumented tests require an emulator or device
 
 Debug APK: `JkBmsApp/app/build/outputs/apk/debug/app-debug.apk`. Gradle's minified release output is unsigned. On Windows, `scripts/Build-TesterRelease.ps1` creates a signed tester APK and ZIP using a dedicated local key kept outside Git. See the [tester release guide](docs/tester-release.md). Do not commit keystores or `local.properties`.
 
-Tests cover protocol framing and encoding, session serialization/shutdown, storage failure, legacy Base64, version-one database migration, deduplication, retention, paged repeat exports, settings reconciliation, chart extrema/gaps and alert cooldowns. See [implementation status](docs/implementation-status-2026-10-09.md) for the exact verification results and remaining hardware gates.
+Tests cover protocol framing and encoding, session serialization/shutdown, storage failure, legacy Base64, Room upgrades from versions 1–3, deduplication, retention, paged repeat exports, settings reconciliation, chart extrema/gaps and alert cooldowns. See [implementation status](docs/implementation-status-2026-10-09.md) for the exact verification results and remaining hardware gates.
 
 ## Connecting
 

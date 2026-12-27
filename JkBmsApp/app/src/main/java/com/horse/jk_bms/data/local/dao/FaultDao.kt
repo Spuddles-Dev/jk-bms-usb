@@ -7,6 +7,9 @@ import com.horse.jk_bms.data.local.entity.FaultRecordEntity
 
 @Dao
 interface FaultDao {
+    @Query("SELECT COUNT(*) FROM fault_record")
+    suspend fun exportCount(): Long
+
     @Query("SELECT MAX(id) FROM fault_record")
     suspend fun latestId(): Long?
 

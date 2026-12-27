@@ -12,6 +12,7 @@ data class ConfigEntity(
     val timestamp: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "''") val sessionId: String = "",
     @ColumnInfo(defaultValue = "''") val deviceId: String = "",
+    @ColumnInfo(defaultValue = "''") val wireValues: String = "",
     val volSmartSleep: Float,
     val volCellUV: Float,
     val volCellUVPR: Float,
@@ -60,6 +61,7 @@ data class ConfigEntity(
 )
 
 fun BmsConfig.toEntity(): ConfigEntity = ConfigEntity(
+    wireValues = rawPayload?.let { com.horse.jk_bms.data.local.Converters.fromByteArray(it) }.orEmpty(),
     volSmartSleep = volSmartSleep,
     volCellUV = volCellUV,
     volCellUVPR = volCellUVPR,

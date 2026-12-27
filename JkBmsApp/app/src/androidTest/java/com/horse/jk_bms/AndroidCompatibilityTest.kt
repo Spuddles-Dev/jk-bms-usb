@@ -77,7 +77,7 @@ class AndroidCompatibilityTest {
 
     @Test fun testVersionOneDatabaseMigratesWithValidatedSchema() {
         migration.createDatabase("migration-test", 1).close()
-        migration.runMigrationsAndValidate("migration-test", 2, true, DatabaseMigrations.FROM_1_TO_2).use {
+        migration.runMigrationsAndValidate("migration-test", 4, true, DatabaseMigrations.FROM_1_TO_2, DatabaseMigrations.FROM_2_TO_4).use {
             it.query("SELECT COUNT(*) FROM sessions").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals(0, cursor.getInt(0))

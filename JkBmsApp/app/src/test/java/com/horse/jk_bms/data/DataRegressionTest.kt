@@ -80,8 +80,10 @@ class DataRegressionTest {
             assertFalse(first.name == second.name)
             val lines = first.readLines()
             assertEquals(1002, lines.size)
+            assertFalse(lines[1].contains("serial,quoted"))
             val json = exporter.exportRuntimeData(0, ExportFormat.JSON, directory)
             val parsed = JSONObject(json.readText())
+            assertEquals(lines[1].split(',')[3], parsed.getJSONArray("rows").getJSONObject(0).getString("device_id"))
             assertEquals(2, parsed.getInt("schema_version"))
             assertEquals(1001, parsed.getJSONArray("rows").length())
             assertEquals(16, parsed.getJSONArray("rows").getJSONObject(0).getInt("active_cells"))
@@ -113,17 +115,35 @@ class DataRegressionTest {
     }
 
     @Test fun testMigrationPreservesLegacyMeasurementsAndRemovesCredentials() = runBlocking {
+        migrateFixture(1, "/com.horse.jk_bms.data.local.JkBmsDatabase/1.json")
+    }
+
+    @Test fun testPreviewUpgradesPreserveMeasurementsAndClearPasswords() = runBlocking {
+        migrateFixture(2, "/com.horse.jk_bms.data.local.JkBmsDatabase/2.json")
+        migrateFixture(2, "/fixtures/preview-2.json")
+        migrateFixture(3, "/fixtures/preview-3.json")
+    }
+
+    private suspend fun migrateFixture(version: Int, resource: String) {
         val name = "legacy-migration.db"
         context.deleteDatabase(name)
-        val schema = JSONObject(javaClass.getResourceAsStream("/com.horse.jk_bms.data.local.JkBmsDatabase/1.json")!!
+        val schema = JSONObject(javaClass.getResourceAsStream(resource)!!
             .bufferedReader().readText()).getJSONObject("database")
         val helper = FrameworkSQLiteOpenHelperFactory().create(SupportSQLiteOpenHelper.Configuration.builder(context)
-            .name(name).callback(object : SupportSQLiteOpenHelper.Callback(1) {
+            .name(name).callback(object : SupportSQLiteOpenHelper.Callback(version) {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     val entities = schema.getJSONArray("entities")
                     for (i in 0 until entities.length()) {
                         val entity = entities.getJSONObject(i)
                         db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName")))
+                    }
+                    for (i in 0 until entities.length()) {
+                        val entity = entities.getJSONObject(i)
+                        val indices = entity.optJSONArray("indices") ?: continue
+                        for (j in 0 until indices.length()) {
+                            val sql = indices.getJSONObject(j).getString("createSql")
+                            db.execSQL(sql.replace("\${TABLE_NAME}", entity.getString("tableName")))
+                        }
                     }
                     val setup = schema.getJSONArray("setupQueries")
                     for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
@@ -148,7 +168,7 @@ class DataRegressionTest {
             }).build())
         helper.writableDatabase
         helper.close()
-        val db = Room.databaseBuilder(context, JkBmsDatabase::class.java, name).addMigrations(DatabaseMigrations.FROM_1_TO_2).build()
+        val db = Room.databaseBuilder(context, JkBmsDatabase::class.java, name).addMigrations(DatabaseMigrations.FROM_1_TO_2, DatabaseMigrations.FROM_2_TO_4, DatabaseMigrations.FROM_3_TO_4).build()
         try {
             assertEquals(1234L, db.runtimeDataDao().getLatest()!!.timestamp)
             assertEquals("[3.3,3.4]", db.runtimeDataDao().getLatest()!!.cellVoltages)

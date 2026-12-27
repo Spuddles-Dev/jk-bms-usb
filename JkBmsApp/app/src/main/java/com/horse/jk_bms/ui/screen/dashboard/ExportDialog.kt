@@ -1,10 +1,27 @@
 package com.horse.jk_bms.ui.screen.dashboard
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
+import java.io.File
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -19,31 +36,38 @@ fun ExportDialog(
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsState()
-    var selectedFormat by remember { mutableStateOf(ExportFormat.CSV) }
-    var exportType by remember { mutableStateOf("runtime") }
-    var hours by remember { mutableIntStateOf(24) }
-    LaunchedEffect(Unit) { viewModel.resetState() }
+    var selectedFormat by rememberSaveable { mutableStateOf(ExportFormat.CSV) }
+    var exportType by rememberSaveable { mutableStateOf("runtime") }
+    var hours by rememberSaveable { mutableIntStateOf(24) }
 
-    LaunchedEffect(state.exportComplete, state.error) {
+    val dismiss = {
+        viewModel.resetState()
+        onDismiss()
+    }
+    LaunchedEffect(state.exportComplete) {
         if (state.exportComplete) {
-            viewModel.resetState()
-            onDismiss()
+            viewModel.share(context)
+            if (viewModel.state.value.error == null) onDismiss()
         }
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = dismiss,
         title = { Text("Export Data") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Includes saved records from all devices and sessions on this phone.",
+                    style = MaterialTheme.typography.bodySmall)
                 Text("Format", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
+                        enabled = !state.isExporting,
                         selected = selectedFormat == ExportFormat.CSV,
                         onClick = { selectedFormat = ExportFormat.CSV },
                         label = { Text("CSV") },
                     )
                     FilterChip(
+                        enabled = !state.isExporting,
                         selected = selectedFormat == ExportFormat.JSON,
                         onClick = { selectedFormat = ExportFormat.JSON },
                         label = { Text("JSON") },
@@ -51,13 +75,15 @@ fun ExportDialog(
                 }
 
                 Text("Data Type", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
+                        enabled = !state.isExporting,
                         selected = exportType == "runtime",
                         onClick = { exportType = "runtime" },
                         label = { Text("Runtime") },
                     )
                     FilterChip(
+                        enabled = !state.isExporting,
                         selected = exportType == "faults",
                         onClick = { exportType = "faults" },
                         label = { Text("Faults") },
@@ -66,9 +92,10 @@ fun ExportDialog(
 
                 if (exportType == "runtime") {
                     Text("Time Range", style = MaterialTheme.typography.labelMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(1, 6, 24, 72).forEach { h ->
                             FilterChip(
+                                enabled = !state.isExporting,
                                 selected = hours == h,
                                 onClick = { hours = h },
                                 label = { Text("${h}h") },
@@ -77,28 +104,25 @@ fun ExportDialog(
                     }
                 }
 
+                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (state.isExporting) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
-                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (exportType == "runtime") {
-                        viewModel.exportRuntimeData(context, selectedFormat, hours)
-                    } else {
-                        viewModel.exportFaults(context, selectedFormat)
-                    }
+                    viewModel.export(File(context.cacheDir, "exports"), selectedFormat,
+                        hours.takeIf { exportType == "runtime" })
                 },
                 enabled = !state.isExporting,
             ) {
-                Text("Export")
+                Text(if (state.error == null) "Export" else "Retry")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = dismiss) {
                 Text("Cancel")
             }
         },

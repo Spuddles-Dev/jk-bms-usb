@@ -21,14 +21,19 @@ fun LogsScreen(
     viewModel: LogsViewModel = hiltViewModel(),
 ) {
     val systemLog by viewModel.systemLog.collectAsState()
-    val loading by viewModel.loading.collectAsState()
-    val error by viewModel.error.collectAsState()
+
+    val status by viewModel.status.collectAsState()
+    val session by viewModel.sessionId.collectAsState()
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("System Log") },
-                actions = { TextButton(onClick = viewModel::refresh, enabled = !loading) { Text("Refresh") } },
+                actions = {
+                    TextButton(onClick = viewModel::refresh, enabled = session != null && status != "Loading logs…") {
+                        Text("Refresh")
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
@@ -37,12 +42,12 @@ fun LogsScreen(
             )
         },
     ) { padding ->
-        if (systemLog == null) {
+        if (systemLog == null || session == null || status.isNotEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (loading) "Loading system logs…" else error ?: "No log data available")
+                Text(status.ifEmpty { "Disconnected" })
             }
             return@Scaffold
         }
@@ -57,8 +62,6 @@ fun LogsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (loading) Text("Refreshing system logs…")
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Text(
                 "Log Count: ${log.logCount}",
                 style = MaterialTheme.typography.titleMedium,
@@ -77,7 +80,7 @@ fun LogsScreen(
                     style = MaterialTheme.typography.titleSmall,
                 )
 
-                val entries = parseAlarmLog(log.alarmLog)
+                val entries = parseAlarmLog(log.alarmLog).take(log.logCount.coerceAtMost(125).toInt())
                 if (entries.isNotEmpty()) {
                     entries.forEach { entry ->
                         AlarmEntryCard(entry)

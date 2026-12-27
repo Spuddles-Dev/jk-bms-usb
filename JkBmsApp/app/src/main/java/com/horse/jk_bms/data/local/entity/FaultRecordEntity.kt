@@ -12,6 +12,8 @@ data class FaultRecordEntity(
     val timestamp: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "''") val sessionId: String = "",
     @ColumnInfo(defaultValue = "''") val deviceId: String = "",
+    val sourceIndex: Int? = null,
+    @ColumnInfo(defaultValue = "0") val rtcEpoch: Long = 0,
     val rtcCount: Long,
     val logCode: Int,
     val switchSta: String,
