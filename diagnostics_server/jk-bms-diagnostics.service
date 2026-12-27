@@ -1,0 +1,15 @@
+[Unit]
+Description=JK-BMS diagnostic receiver
+After=network.target
+
+[Service]
+EnvironmentFile=%h/.config/jk-bms-diagnostics/receiver.env
+ExecStart=/usr/bin/python3 %h/.local/bin/jk-bms-receiver.py --database %h/.local/share/jk-bms-diagnostics/events.db
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+RuntimeMaxSec=infinity
+
+[Install]
+WantedBy=default.target

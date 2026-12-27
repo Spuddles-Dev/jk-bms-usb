@@ -1,0 +1,17 @@
+[Unit]
+Description=Continuous JK-BMS diagnostic monitor
+
+[Service]
+ExecStart=/usr/bin/python3 -u %h/.local/bin/jk-bms-monitor.py
+Restart=always
+RestartSec=10
+RuntimeMaxSec=infinity
+UMask=0077
+NoNewPrivileges=yes
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=jk-bms-monitor
+SyslogLevelPrefix=yes
+
+[Install]
+WantedBy=default.target

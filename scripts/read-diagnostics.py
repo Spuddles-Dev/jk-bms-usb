@@ -15,7 +15,7 @@ if not 0 < args.hours <= 168 or not 1 <= args.limit <= 500:
 config = Path.home() / '.config/jk-bms-diagnostics/receiver.env'
 values = dict(line.split('=', 1) for line in config.read_text().splitlines() if '=' in line)
 since = max(0, time.time() - args.hours * 3600)
-request = Request(f'https://deskytop-1.tail8373d0.ts.net/events?since={since}&limit={args.limit}',
+request = Request(f'https://spud-pi.tail8373d0.ts.net:8443/events?since={since}&limit={args.limit}',
                   headers={'Authorization': 'Bearer ' + values['DIAGNOSTICS_READ_TOKEN']})
 with urlopen(request, timeout=20) as response:
     events = json.load(response)['events']
