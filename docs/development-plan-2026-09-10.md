@@ -203,4 +203,4 @@ Implemented against the archived protocol; hardware acceptance remains open:
 
 ## Version 1.1 software handoff
 
-Phase 5 and the local software checks from Phase 6 are implemented. See [the checklist](software-completion.md) and [validation record](../JkBmsApp/BUILD_STATUS.md#version-11-software-validation). The app exports saved history while disconnected. Room v3 retains runtime diagnostic bits and removes stored passwords. Export headers changed, so update existing importers. The release smoke build uses a test key. Hosted Windows/Linux CI awaits publication. Physical acceptance remains open.
+Phase 5 and the local software checks from Phase 6 are implemented. See [the checklist](software-completion.md) and [validation record](../JkBmsApp/BUILD_STATUS.md#version-11-software-validation). The app exports saved history while disconnected. Room v3 retains runtime diagnostic bits and removes stored passwords. Export headers changed, so update existing importers. The release smoke build uses a test key. Hosted Windows and Linux CI passed on commit 2e1d5c3. Physical acceptance remains open.

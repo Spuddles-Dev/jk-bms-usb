@@ -17,7 +17,7 @@ On Windows, substitute `.\gradlew.bat`. Device tests require a running emulator/
 
 ## Automated checks
 
-`.github/workflows/android.yml` defines Linux and Windows unit-test, lint, debug and minified-release checks, plus emulator tests on API 21, 25, and 35. Reports and debug APKs are retained for 14 days. Workflow execution requires these changes to be pushed to GitHub.
+`.github/workflows/android.yml` defines Linux and Windows unit-test, lint, debug and minified-release checks, plus emulator tests on API 21, 25, and 35. Reports and debug APKs are retained for 14 days. Pushes and pull requests trigger the workflow.
 
 The six instrumented converter tests cover all byte values, padding, long unwrapped output, frame-sized arrays, existing SQLite text values, and invalid padding. Encoding uses [`android.util.Base64.NO_WRAP`](https://developer.android.com/reference/android/util/Base64#NO_WRAP) to retain the legacy standard alphabet and padding on API 21–25. No database migration is needed for this codec change.
 
@@ -46,7 +46,7 @@ The phase-1 clean source copy contained only tracked/unignored source files, no 
 
 Phase-3 device reports are retained under the ignored `app/build/reports/configuration/api21/`, `api25/`, and `api35/` directories. The two settings tests were rerun successfully on all three APIs after the signed-temperature keyboard adjustment; those reports are under each API directory’s `final-settings-tests/`. Earlier session reports remain under `app/build/reports/session/`. Native API 35 settings screenshots are retained under `app/build/reports/configuration/api35/screenshots/`; they were visually checked for empty/error input and exact confirmation values. Lint warnings cover dependency and SDK updates, the application icon, a KTX preference and DataExtractionRules. The latter still requests a legacy backup setting. The packaged manifest was inspected with aapt and contains allowBackup=false, fullBackupContent=false and dataExtractionRules for Android 12 and later. The unused Compose clock state was replaced with observed monotonic session age. No lint baseline or suppression was introduced for Base64.
 
-Windows execution and hosted CI remain pending until the workflow runs; workflow syntax validation is not a CI pass. Physical USB/BMS tests remain outstanding. See `../docs/development-plan-2026-09-10.md` for the implemented session/configuration safeguards and remaining hardware and export work.
+[Hosted run 52105749985](https://github.com/Spuddles-Dev/jk-bms-usb/actions/runs/52105749985) passed on Linux, Windows and all three emulator versions. The private HTTPS test skips on hosted runners because the receiver credentials stay on the configured host. Physical USB/BMS tests remain outstanding. See `../docs/development-plan-2026-09-10.md` for the implemented session/configuration safeguards and remaining hardware and export work.
 
 ## Phase 4 and diagnostics validation — 13 September 2026
 

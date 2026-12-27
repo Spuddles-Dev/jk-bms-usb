@@ -36,7 +36,7 @@ Work through the batches in order. Record results, unresolved failures and artif
 
 - [x] From JkBmsApp run `./gradlew test lintDebug assembleDebug assembleRelease` and `./gradlew connectedDebugAndroidTest` on API 21, 25 and 35. From the repository root run `python3 -m unittest discover -s diagnostics_server -v`. Investigate new warnings and record skips.
 - [x] Sign a minified build with a local test key and smoke-test startup, migration, navigation, sharing and worker execution on emulators. Keep its R8 mapping. Verify the configured build separately using the [receiver guide](../diagnostics_server/README.md) and confirm server readback.
-- [ ] Run the existing Linux and Windows GitHub workflow once the changes are published. Record any unavailable hosted checks as pending. Keep private reporting keys out of CI artifacts.
+- [x] Run the existing Linux and Windows GitHub workflow once the changes are published. Record any unavailable hosted checks as pending. Keep private reporting keys out of CI artifacts.
 - [x] Rebuild the configured APK last, record its version and checksum, and update installation instructions and known limitations.
 
 ## Physical acceptance still required

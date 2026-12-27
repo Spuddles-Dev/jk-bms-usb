@@ -187,7 +187,7 @@ The original parser/encoder suite uses synthetic byte arrays and contains 267 te
 
 ## Project Status
 
-**Linux automated checks pass; configuration safeguards are implemented against archived schemas. Windows CI and hardware write compatibility remain unverified.** See [the development plan](docs/development-plan-2026-09-10.md) for confirmed defects and acceptance criteria.
+**Linux and Windows CI passed alongside API 21, 25 and 35 emulator tests. Configuration safeguards use archived schemas. Hardware write compatibility remains unverified.** See [the development plan](docs/development-plan-2026-09-10.md) for confirmed defects and acceptance criteria.
 
 - [x] Protocol engine (encode/decode/parse all 6 frame types)
 - [x] USB serial layer with multi-chip adapter support
