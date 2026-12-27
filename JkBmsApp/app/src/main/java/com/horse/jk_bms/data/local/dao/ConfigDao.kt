@@ -18,4 +18,6 @@ interface ConfigDao {
 
     @Query("DELETE FROM config WHERE timestamp < :before")
     suspend fun deleteOlderThan(before: Long): Int
+    @Query("SELECT * FROM config WHERE sessionId = :sessionId AND deviceId = :deviceId ORDER BY id DESC LIMIT 1")
+    suspend fun getLatestForSession(sessionId: String, deviceId: String): ConfigEntity?
 }

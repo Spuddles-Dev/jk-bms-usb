@@ -24,10 +24,10 @@ cd JkBmsApp
 .\gradlew test
 
 # Single test class
-.\gradlew test --tests "com.horse.jk_bms.protocol.ChecksumTest"
+.\gradlew.bat testDebugUnitTest --tests "com.horse.jk_bms.protocol.ChecksumTest"
 
 # Single test method
-.\gradlew test --tests "com.horse.jk_bms.protocol.ChecksumTest.testValidChecksum"
+.\gradlew.bat testDebugUnitTest --tests "com.horse.jk_bms.protocol.ChecksumTest.testCalculateValidFrame"
 
 # Instrumented tests (requires device/emulator)
 .\gradlew connectedAndroidTest
@@ -36,7 +36,7 @@ cd JkBmsApp
 .\gradlew clean
 ```
 
-Requires `JkBmsApp/local.properties` with `sdk.dir=<Android-SDK-path>` (not committed).
+Requires JDK 21 (any vendor), SDK 36, and `JkBmsApp/local.properties` with `sdk.dir=<Android-SDK-path>` (not committed).
 
 APK outputs: `app/build/outputs/apk/debug/app-debug.apk`
 
@@ -81,19 +81,19 @@ Full spec: `protocol-complete.md` (repo root).
 
 ## Current State
 
-**Build is working** — migrated to KSP, all features implemented.
+**Build baseline restored; runtime correctness work remains.** See `docs/development-plan-2026-09-10.md` and `JkBmsApp/BUILD_STATUS.md` for validation and outstanding defects.
 
-**Done:**
+**Implemented paths (see the audit for known defects):**
 - Protocol engine (encode/decode/parse all 6 frame types)
 - USB serial layer with multi-chip adapter support
-- Connection and polling state machine
+- Session-owned permissions/hotplug, serialized exchanges, joined shutdown, and buffered framing
 - All 7 UI screens with live data binding
 - Configuration read/write with inline editable fields and validation
-- Unit tests for all parsers (~150+ tests, 9 test files)
+- Original protocol tests (267), plus session/framing/platform/lifecycle regression tests
 - Room database with auto-logging (5 entities, 5 DAOs, TypeConverters, 7-day auto-cleanup)
 - Data export (CSV + JSON) with Android share intent
-- Error recovery: USB event receiver, auto-reconnect on reattach, circuit breaker (5 failures → 2s pause)
-- Stale data indicator ("STALE" badge, "Updated Xs ago" timestamp)
+- Error recovery: USB event receiver, reconnect for a unique readable adapter serial and port, circuit breaker (5 failures → 2s pause)
+- Monotonic stale data indicator and observed elapsed-time label
 - 5-tab bottom nav (Dashboard, Cells, Settings, Faults, Logs)
 - Full device info display (all 45 fields)
 - Fault code → human-readable name mapping (20 codes)
@@ -101,8 +101,8 @@ Full spec: `protocol-complete.md` (repo root).
 
 **Not done (priority order):**
 1. Hardware testing (UART adapter not yet tested against real BMS)
-2. Instrumented tests (requires device/emulator)
-3. Proguard rules for release builds (minification enabled but no custom rules)
+2. Configuration validation, accurate encoding, ACK handling and readback
+3. Persistence, monitoring and export fixes described in the development plan
 
 ## Code Conventions
 

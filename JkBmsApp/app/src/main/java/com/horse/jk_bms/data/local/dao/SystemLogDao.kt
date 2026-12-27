@@ -15,4 +15,6 @@ interface SystemLogDao {
 
     @Query("DELETE FROM system_log WHERE timestamp < :before")
     suspend fun deleteOlderThan(before: Long): Int
+    @Query("SELECT * FROM system_log WHERE sessionId = :sessionId AND deviceId = :deviceId ORDER BY id DESC LIMIT 1")
+    suspend fun getLatestForSession(sessionId: String, deviceId: String): SystemLogEntity?
 }

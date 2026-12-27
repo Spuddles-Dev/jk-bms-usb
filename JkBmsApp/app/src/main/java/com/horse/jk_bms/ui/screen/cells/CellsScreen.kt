@@ -66,6 +66,10 @@ fun CellsScreen(
             CellSummaryRow("Avg Voltage", "%.3f V".format(data.cellVolAve))
             CellSummaryRow("Max Delta", "%.3f V".format(data.maxVoltDelta))
             CellSummaryRow("Highest", "#${data.celMaxVol}")
+            Text("Wire status bits (cells 1–32)")
+            Text(data.cellWireResStat.joinToString("") { if (it) "1" else "0" })
+            Text("Runtime flags (hex)")
+            Text(data.enableFlags.joinToString(" ") { "%02X".format(it) })
             CellSummaryRow("Lowest", "#${data.celMinVol}")
             CellSummaryRow("Balance Current", "%.3f A".format(data.equCurrent))
 

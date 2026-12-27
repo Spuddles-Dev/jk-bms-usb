@@ -3,6 +3,7 @@ package com.horse.jk_bms.data.local
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import com.horse.jk_bms.data.local.dao.MaintenanceDao
 import com.horse.jk_bms.data.local.dao.ConfigDao
 import com.horse.jk_bms.data.local.dao.DeviceInfoDao
 import com.horse.jk_bms.data.local.dao.FaultDao
@@ -22,11 +23,12 @@ import com.horse.jk_bms.data.local.entity.SystemLogEntity
         FaultRecordEntity::class,
         SystemLogEntity::class,
     ],
-    version = 1,
-    exportSchema = false,
+    version = 3,
+    exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class JkBmsDatabase : RoomDatabase() {
+    abstract fun maintenanceDao(): MaintenanceDao
     abstract fun runtimeDataDao(): RuntimeDataDao
     abstract fun configDao(): ConfigDao
     abstract fun deviceInfoDao(): DeviceInfoDao

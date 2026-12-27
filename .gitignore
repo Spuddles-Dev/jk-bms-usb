@@ -2,6 +2,7 @@
 *.exe
 *.dll
 *.jar
+!JkBmsApp/gradle/wrapper/gradle-wrapper.jar
 *.class
 *.dex
 
@@ -11,6 +12,7 @@ apk_extracted/
 JkBmsApp/build/
 JkBmsApp/app/build/
 JkBmsApp/.gradle/
+JkBmsApp/.kotlin/
 JkBmsApp/local.properties
 JkBmsApp/*.iml
 JkBmsApp/app/*.iml
@@ -24,3 +26,6 @@ JkBmsApp/.cxx/
 
 .worktrees/
 .idea/
+
+__pycache__/
+*.pyc

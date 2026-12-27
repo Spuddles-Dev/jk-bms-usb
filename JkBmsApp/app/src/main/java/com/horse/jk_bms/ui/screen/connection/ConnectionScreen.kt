@@ -1,17 +1,20 @@
 package com.horse.jk_bms.ui.screen.connection
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.horse.jk_bms.ui.screen.dashboard.ExportDialog
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.horse.jk_bms.ui.screen.settings.DiagnosticsCard
 import com.horse.jk_bms.usb.UsbDeviceInfo
 import com.horse.jk_bms.viewmodel.ConnectionViewModel
 
@@ -22,6 +25,9 @@ fun ConnectionScreen(
     viewModel: ConnectionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+
+    var export by rememberSaveable { mutableStateOf(false) }
+    if (export) ExportDialog(onDismiss = { export = false })
 
     Scaffold(
         topBar = {
@@ -39,6 +45,7 @@ fun ConnectionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -53,6 +60,14 @@ fun ConnectionScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(24.dp))
+
+            OutlinedButton(onClick = { export = true }) { Text("Export saved history") }
+            DiagnosticsCard()
+            Spacer(modifier = Modifier.height(16.dp))
+            if (state.permissionPending) {
+                Text("Allow USB access in the Android permission dialog")
+                Spacer(modifier = Modifier.height(16.dp))
+            }
 
             if (state.isScanning) {
                 CircularProgressIndicator()
@@ -100,11 +115,11 @@ fun ConnectionScreen(
                 }
             }
 
-            LazyColumn(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(state.devices) { device ->
+                state.devices.forEach { device ->
                     DeviceCard(
                         device = device,
                         isConnecting = state.isConnecting,

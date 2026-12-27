@@ -16,6 +16,8 @@ import javax.inject.Singleton
 class BmsRepository @Inject constructor(
     private val bmsConnection: BmsConnection,
 ) {
+    val sessionId = bmsConnection.sessionId
+    val loggingStatus = bmsConnection.loggingStatus
     val runtimeData: StateFlow<BmsRuntimeData?> = bmsConnection.runtimeData
     val config: StateFlow<BmsConfig?> = bmsConnection.config
     val deviceInfo: StateFlow<BmsDeviceInfo?> = bmsConnection.deviceInfo
@@ -25,19 +27,15 @@ class BmsRepository @Inject constructor(
     val isPolling: StateFlow<Boolean> = bmsConnection.isPolling
     val lastDataTimestamp: StateFlow<Long> = bmsConnection.lastDataTimestamp
 
+    val dataAgeSeconds = bmsConnection.dataAgeSeconds
+    val sessionState = bmsConnection.state
+    val devicesChanged = bmsConnection.devicesChanged
+
     fun listDevices(): List<UsbDeviceInfo> = bmsConnection.listDevices()
 
-    suspend fun connect(deviceInfo: UsbDeviceInfo): Result<Unit> {
-        val result = bmsConnection.connect(deviceInfo)
-        if (result.isSuccess) {
-            bmsConnection.startPolling()
-        }
-        return result
-    }
+    suspend fun connect(deviceInfo: UsbDeviceInfo): Result<Unit> = bmsConnection.connect(deviceInfo)
 
-    fun disconnect() {
-        bmsConnection.disconnect()
-    }
+    suspend fun disconnect() = bmsConnection.disconnect()
 
     suspend fun refreshConfig(): Result<*> = bmsConnection.queryFrame(FrameCode.CONFIG_READ)
 
@@ -47,5 +45,6 @@ class BmsRepository @Inject constructor(
 
     suspend fun refreshSystemLog(): Result<*> = bmsConnection.queryFrame(FrameCode.SYSTEM_LOG)
 
-    suspend fun writeConfig(config: BmsConfig): Result<Unit> = bmsConnection.writeConfig(config)
+    suspend fun writeConfig(config: BmsConfig, expected: BmsConfig): Result<Unit> =
+        bmsConnection.writeConfig(config, expected)
 }

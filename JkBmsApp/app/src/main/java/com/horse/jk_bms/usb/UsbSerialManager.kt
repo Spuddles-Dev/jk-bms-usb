@@ -6,109 +6,95 @@ import android.hardware.usb.UsbManager
 import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
-import com.horse.jk_bms.protocol.BmsConstants.BAUD_RATE
-import com.horse.jk_bms.protocol.BmsConstants.FRAME_SIZE
-import com.horse.jk_bms.protocol.BmsConstants.QUERY_TIMEOUT_MS
+import com.horse.jk_bms.protocol.BmsConstants
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
-sealed class UsbConnectionState {
-    data object Disconnected : UsbConnectionState()
-    data class Connecting(val deviceName: String) : UsbConnectionState()
-    data class Connected(val deviceName: String) : UsbConnectionState()
-    data class Error(val message: String) : UsbConnectionState()
-}
-
 data class UsbDeviceInfo(
     val device: UsbDevice,
     val port: UsbSerialPort,
     val driver: UsbSerialDriver,
-)
+) {
+    val key: String get() = "${device.deviceName}:${port.portNumber}"
+}
 
 @Singleton
 class UsbSerialManager @Inject constructor(
     private val usbManager: UsbManager,
-) {
+    private val permissions: UsbPermissionManager,
+) : SerialTransport {
     private var connection: UsbDeviceConnection? = null
     private var port: UsbSerialPort? = null
 
-    val isConnected: Boolean get() = port?.isOpen == true
+    override fun listSerialDevices(): List<UsbDeviceInfo> =
+        UsbSerialProber.getDefaultProber().findAllDrivers(usbManager).flatMap { driver ->
+            driver.ports.map { UsbDeviceInfo(driver.device, it, driver) }
+        }
 
-    fun listSerialDevices(): List<UsbDeviceInfo> {
-        val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
-        return drivers.flatMap { driver ->
-            driver.ports.map { port ->
-                UsbDeviceInfo(driver.device, port, driver)
+    override fun hasPermission(info: UsbDeviceInfo): Boolean = usbManager.hasPermission(info.device)
+
+    override suspend fun requestPermission(info: UsbDeviceInfo) = permissions.awaitPermission(info.device)
+
+    override fun serialNumber(info: UsbDeviceInfo): String? = try {
+        if (hasPermission(info)) info.device.serialNumber?.takeIf { it.isNotBlank() } else null
+    } catch (_: Exception) {
+        null
+    }
+
+    override suspend fun open(info: UsbDeviceInfo) {
+        try {
+            withContext(Dispatchers.IO) {
+                check(port == null) { "USB port already open" }
+                val acquired = usbManager.openDevice(info.device) ?: throw IOException("Failed to open USB device")
+                try {
+                    info.port.open(acquired)
+                    info.port.setParameters(
+                        BmsConstants.BAUD_RATE, UsbSerialPort.DATABITS_8,
+                        UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE,
+                    )
+                    info.port.setDTR(true)
+                    info.port.setRTS(true)
+                    currentCoroutineContext().ensureActive()
+                    connection = acquired
+                    port = info.port
+                } catch (error: Throwable) {
+                    try { info.port.close() } catch (_: Exception) { }
+                    try { acquired.close() } catch (_: Exception) { }
+                    throw error
+                }
             }
+        } catch (error: Throwable) {
+            withContext(NonCancellable) { close() }
+            throw error
         }
     }
 
-    suspend fun connect(info: UsbDeviceInfo): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            disconnect()
-
-            val conn = usbManager.openDevice(info.device)
-                ?: return@withContext Result.failure(IOException("Failed to open USB device — permission denied?"))
-
-            info.port.open(conn)
-            info.port.setParameters(BAUD_RATE, UsbSerialPort.DATABITS_8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
-            info.port.setDTR(true)
-            info.port.setRTS(true)
-
-            connection = conn
-            port = info.port
-            Result.success(Unit)
-        } catch (e: Exception) {
-            port = null
-            connection = null
-            Result.failure(e)
-        }
-    }
-
-    fun disconnect() {
-        try {
-            port?.close()
-        } catch (_: Exception) {
-        }
+    override suspend fun close(): Unit = withContext(Dispatchers.IO) {
+        val previousPort = port
+        val previousConnection = connection
         port = null
         connection = null
+        try { previousPort?.close() } catch (_: Exception) { }
+        try { previousConnection?.close() } catch (_: Exception) { }
     }
 
-    suspend fun sendAndReceive(frame: ByteArray): Result<ByteArray> = withContext(Dispatchers.IO) {
-        val p = port
-        if (p == null || !p.isOpen) {
-            return@withContext Result.failure(IOException("Not connected"))
-        }
-        try {
-            p.write(frame, QUERY_TIMEOUT_MS.toInt())
+    override suspend fun write(frame: ByteArray, timeoutMs: Int) = withContext(Dispatchers.IO) {
+        currentCoroutineContext().ensureActive()
+        val activePort = port ?: throw IOException("Not connected")
+        activePort.write(frame, timeoutMs)
+    }
 
-            delay(20)
-
-            val buffer = ByteArray(FRAME_SIZE)
-            var totalRead = 0
-            val startTime = System.currentTimeMillis()
-
-            while (totalRead < FRAME_SIZE) {
-                val elapsed = System.currentTimeMillis() - startTime
-                if (elapsed > QUERY_TIMEOUT_MS) {
-                    return@withContext Result.failure(IOException("Timeout waiting for response (${totalRead} bytes read)"))
-                }
-
-                val chunk = ByteArray(FRAME_SIZE - totalRead)
-                val read = p.read(chunk, 100)
-                if (read > 0) {
-                    System.arraycopy(chunk, 0, buffer, totalRead, read)
-                    totalRead += read
-                }
-            }
-
-            Result.success(buffer.copyOfRange(0, totalRead))
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    override suspend fun read(timeoutMs: Int): ByteArray = withContext(Dispatchers.IO) {
+        currentCoroutineContext().ensureActive()
+        val activePort = port ?: throw IOException("Not connected")
+        val chunk = ByteArray(BmsConstants.FRAME_SIZE * 2)
+        val count = activePort.read(chunk, timeoutMs)
+        chunk.copyOf(count)
     }
 }

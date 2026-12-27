@@ -91,6 +91,8 @@ object RuntimeDataParser {
             celMaxVol = celMaxVol,
             celMinVol = celMinVol,
             cellWireRes = cellWireRes,
+            cellWireResStat = cellWireResStat,
+            enableFlags = enableFlags,
             tempMos = tempMos,
             batVol = batVol,
             batWatt = batWatt,

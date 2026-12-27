@@ -15,4 +15,6 @@ interface DeviceInfoDao {
 
     @Query("SELECT * FROM device_info ORDER BY timestamp DESC LIMIT 1")
     suspend fun getLatest(): DeviceInfoEntity?
+    @Query("SELECT * FROM device_info WHERE sessionId = :sessionId AND deviceId = :deviceId ORDER BY id DESC LIMIT 1")
+    suspend fun getLatestForSession(sessionId: String, deviceId: String): DeviceInfoEntity?
 }

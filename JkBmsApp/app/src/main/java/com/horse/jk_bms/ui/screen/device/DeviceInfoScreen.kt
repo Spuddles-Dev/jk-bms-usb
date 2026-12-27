@@ -72,8 +72,8 @@ fun DeviceInfoScreen(
 
             SectionHeader("Bluetooth")
             InfoRow("BLE Name", info.bluetoothName)
-            InfoRow("BLE Password", info.bluetoothPwd)
-            InfoRow("Setting Password", info.settingPassword)
+            InfoRow("BLE Password", "••••••")
+            InfoRow("Setting Password", "••••••")
 
             SectionHeader("User Data")
             InfoRow("User Data", info.userData)

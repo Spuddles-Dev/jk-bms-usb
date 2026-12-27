@@ -1,4 +1,8 @@
+> Progress update, 12 September 2026: phases 1–2 and the phase-3 configuration software safeguards are implemented in this checkout. Continue with phase 4's bounded persistence work. Hardware layout/ACK acceptance remains unresolved; use `JkBmsApp/BUILD_STATUS.md` and the implementation progress at the end of `development-plan-2026-09-10.md` for current evidence. The handoff details below describe the earlier audit state.
+
 # Development handoff — fmb-dev-linux
+
+Historical handoff: consult the implementation progress in `development-plan-2026-09-10.md` and `../JkBmsApp/BUILD_STATUS.md` for subsequent fixes and current validation.
 
 Prepared 10 September 2026 in response to: “hand-off development to fmb-dev-linux creating a repo under /home/spuddles/GitHub”.
 
@@ -51,3 +55,11 @@ To move the existing task, enable fmb-dev-linux under Settings > Connections and
 After the task is moved, resume with: “Continue development from docs/development-plan-2026-09-10.md and the Linux handoff note. Start with phase 1 and carry the software work forward through the plan, recording tests and hardware-dependent gaps.”
 
 Official procedure: [remote connections and handoff](https://learn.chatgpt.com/docs/remote-connections#hand-off-a-chat-between-hosts).
+
+## 13 September 2026 update
+
+Phase 4 persistence and the individual-user diagnostic receiver are implemented. Read `JkBmsApp/BUILD_STATUS.md` for current checks and `diagnostics_server/README.md` for server operations. Build with `python3 scripts/build-diagnostics-app.py` on DeskyTop to retain the private upload configuration; ordinary builds have local-only diagnostics. Read incoming reports with `python3 scripts/read-diagnostics.py`. Credentials and server data live outside Git. Tailscale Funnel and the lingering systemd user service are enabled; the host must stay awake and online. Changes remain uncommitted. The next independent software package is phase 5 exports/Logs; physical BMS compatibility remains unverified.
+
+## Version 1.1 software handoff
+
+Phase 5 and the local software checks from Phase 6 are implemented. See [the checklist](software-completion.md) and [validation record](../JkBmsApp/BUILD_STATUS.md#version-11-software-validation). The app exports saved history while disconnected. Room v3 retains runtime diagnostic bits and removes stored passwords. Export headers changed, so update existing importers. The release smoke build uses a test key. Hosted Windows/Linux CI awaits publication. Physical acceptance remains open.

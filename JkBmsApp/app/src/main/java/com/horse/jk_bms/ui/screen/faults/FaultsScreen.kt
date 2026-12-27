@@ -58,7 +58,7 @@ fun FaultsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                "${info.count} fault records (starting at index ${info.beginIndex})",
+                "Showing ${info.records.size} of ${info.count} reported faults (starting at index ${info.beginIndex})",
                 style = MaterialTheme.typography.titleMedium,
             )
 

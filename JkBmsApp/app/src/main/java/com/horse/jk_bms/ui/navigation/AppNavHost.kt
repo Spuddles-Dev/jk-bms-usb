@@ -1,6 +1,9 @@
 package com.horse.jk_bms.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import com.horse.jk_bms.diagnostics.Diagnostics
+import com.horse.jk_bms.diagnostics.DiagnosticCode
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -16,6 +19,11 @@ import com.horse.jk_bms.ui.screen.logs.LogsScreen
 fun AppNavHost(
     navController: NavHostController,
 ) {
+    LaunchedEffect(navController) {
+        navController.currentBackStackEntryFlow.collect { entry ->
+            Diagnostics.record(DiagnosticCode.SCREEN, entry.destination.route?.uppercase())
+        }
+    }
     NavHost(
         navController = navController,
         startDestination = Screen.Connection.route,

@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import java.io.File
 import javax.inject.Inject
 
@@ -30,50 +32,52 @@ class ExportViewModel @Inject constructor(
     private val _state = MutableStateFlow(ExportState())
     val state: StateFlow<ExportState> = _state.asStateFlow()
 
-    fun exportRuntimeData(context: Context, format: ExportFormat, hours: Int = 24) {
-        viewModelScope.launch {
-            _state.value = ExportState(isExporting = true)
+    private var job: Job? = null
+
+    fun export(directory: File, format: ExportFormat, hours: Int?) {
+        if (_state.value.isExporting || _state.value.exportComplete) return
+        _state.value = ExportState(isExporting = true)
+        job = viewModelScope.launch {
             try {
-                val fromTimestamp = System.currentTimeMillis() - hours * 60 * 60 * 1000L
-                val cacheDir = File(context.cacheDir, "exports").also { it.mkdirs() }
-                val file = dataExporter.exportRuntimeData(fromTimestamp, format, cacheDir)
+                val file = if (hours == null) dataExporter.exportFaults(directory, format)
+                else dataExporter.exportRuntimeData(System.currentTimeMillis() - hours * 3600000L, format, directory)
                 _state.value = ExportState(exportComplete = true, exportedFile = file.absolutePath)
-                shareFile(context, file)
-            } catch (e: Exception) {
-                _state.value = ExportState(error = e.message)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.value = ExportState(error = "Export failed. Check available storage and retry.")
             }
         }
     }
 
-    fun exportFaults(context: Context, format: ExportFormat) {
-        viewModelScope.launch {
-            _state.value = ExportState(isExporting = true)
-            try {
-                val cacheDir = File(context.cacheDir, "exports").also { it.mkdirs() }
-                val file = dataExporter.exportFaults(cacheDir, format)
-                _state.value = ExportState(exportComplete = true, exportedFile = file.absolutePath)
-                shareFile(context, file)
-            } catch (e: Exception) {
-                _state.value = ExportState(error = e.message)
-            }
+    fun share(context: Context) {
+        val completed = _state.value
+        if (!completed.exportComplete) return
+        _state.value = ExportState()
+        try {
+            val intent = shareIntent(context, File(completed.exportedFile))
+            context.startActivity(Intent.createChooser(intent, "Export BMS Data"))
+        } catch (error: Exception) {
+            _state.value = ExportState(error = "Sharing failed. Check available apps and retry.")
         }
     }
 
-    private fun shareFile(context: Context, file: File) {
+    internal fun shareIntent(context: Context, file: File): Intent {
         val uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
             file,
         )
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/*"
+        return Intent(Intent.ACTION_SEND).apply {
+            type = ExportFormat.valueOf(file.extension.uppercase()).mime
+            clipData = android.content.ClipData.newUri(context.contentResolver, "BMS export", uri)
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(shareIntent, "Export BMS Data"))
     }
 
     fun resetState() {
+        job?.cancel()
         _state.value = ExportState()
     }
 }

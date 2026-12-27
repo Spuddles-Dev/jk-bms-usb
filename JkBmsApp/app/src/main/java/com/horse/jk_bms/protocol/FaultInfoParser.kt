@@ -12,16 +12,7 @@ object FaultInfoParser {
         val beginIndex = FieldDecoder.readU16(data, 0)
         val count = FieldDecoder.readU8(data, 2)
 
-        val records = mutableListOf<FaultRecord>()
-        if (count > 0) {
-            records.add(parseRecord(data, 3))
-        }
-        for (i in 1 until count) {
-            val offset = 3 + i * 24
-            if (offset + 24 <= 291) {
-                records.add(parseRecord(data, offset))
-            }
-        }
+        val records = List(count.coerceAtMost(12)) { parseRecord(data, 3 + it * 24) }
 
         return BmsFaultInfo(
             beginIndex = beginIndex,

@@ -2,6 +2,8 @@ package com.horse.jk_bms.di
 
 import android.content.Context
 import androidx.room.Room
+import com.horse.jk_bms.data.local.DatabaseMigrations
+import com.horse.jk_bms.data.local.dao.MaintenanceDao
 import com.horse.jk_bms.data.local.JkBmsDatabase
 import com.horse.jk_bms.data.local.dao.ConfigDao
 import com.horse.jk_bms.data.local.dao.DeviceInfoDao
@@ -26,8 +28,11 @@ object DatabaseModule {
             context,
             JkBmsDatabase::class.java,
             "jk-bms-db",
-        ).build()
+        ).addMigrations(DatabaseMigrations.MIGRATION_1_2, DatabaseMigrations.MIGRATION_2_3).build()
     }
+
+    @Provides
+    fun provideMaintenanceDao(db: JkBmsDatabase): MaintenanceDao = db.maintenanceDao()
 
     @Provides
     fun provideRuntimeDataDao(db: JkBmsDatabase): RuntimeDataDao = db.runtimeDataDao()

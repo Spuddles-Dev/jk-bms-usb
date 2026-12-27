@@ -1,19 +1,25 @@
 package com.horse.jk_bms.data.local.entity
 
+import androidx.room.ColumnInfo
+import androidx.room.Index
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.horse.jk_bms.model.BmsRuntimeData
 
-@Entity(tableName = "runtime_data")
+@Entity(tableName = "runtime_data", indices = [Index(value = ["timestamp"]), Index(value = ["sessionId", "deviceId", "id"])])
 data class RuntimeDataEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val timestamp: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "'legacy'") val sessionId: String = "legacy",
+    @ColumnInfo(defaultValue = "'unknown'") val deviceId: String = "unknown",
     val cellVoltages: String,
     val cellStatus: String,
     val cellVolAve: Float,
     val maxVoltDelta: Float,
     val celMaxVol: Int,
     val celMinVol: Int,
+    val cellWireResStat: String? = null,
+    val enableFlags: String? = null,
     val cellWireRes: String,
     val tempMos: Float,
     val batVol: Float,
@@ -82,6 +88,8 @@ fun BmsRuntimeData.toEntity(): RuntimeDataEntity = RuntimeDataEntity(
     maxVoltDelta = maxVoltDelta,
     celMaxVol = celMaxVol,
     celMinVol = celMinVol,
+    cellWireResStat = com.horse.jk_bms.data.local.Converters.fromBooleanArray(cellWireResStat),
+    enableFlags = com.horse.jk_bms.data.local.Converters.fromByteArray(enableFlags),
     cellWireRes = com.horse.jk_bms.data.local.Converters.fromFloatArray(cellWireRes),
     tempMos = tempMos,
     batVol = batVol,

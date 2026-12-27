@@ -7,6 +7,8 @@ data class BmsRuntimeData(
     val maxVoltDelta: Float = 0f,
     val celMaxVol: Int = 0,
     val celMinVol: Int = 0,
+    val cellWireResStat: BooleanArray = BooleanArray(32),
+    val enableFlags: ByteArray = ByteArray(12),
     val cellWireRes: FloatArray = FloatArray(32),
     val tempMos: Float = 0f,
     val batVol: Float = 0f,

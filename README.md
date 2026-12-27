@@ -17,11 +17,11 @@ A full replacement for the official JK-BMS Android app — no Bluetooth, no clou
 - Stale data indicator when connection is lagging ("STALE" badge + elapsed timestamp)
 
 **Configuration**
-- Read and write all 49 BMS parameters: voltage/current/temperature protections, delays, cell count, capacity, balance settings, switch enables
-- Inline editable fields with per-field validation (min/max ranges)
-- Confirmation dialog before any write operation
-- Automatic read-back verification after config changes
-- Unsaved changes detection with reset button
+- Edit configuration fields with exact decimal input, archived ranges, and protection/recovery validation
+- Preserve untouched wire values and multiplex switch bits; enable flags remain read-only
+- Review exact changes, detect external edits, and reset drafts
+- Serialize baseline check, write, expected-code ACK, and full readback comparison
+- Write layout and ACK semantics still require physical BMS validation
 
 **Diagnostics**
 - Device info: all 45 fields — hardware/software version, serial number, manufacture date, BLE credentials, protocol versions, trigger settings
@@ -30,15 +30,16 @@ A full replacement for the official JK-BMS Android app — no Bluetooth, no clou
 - System log viewer with structured alarm log parsing
 
 **Data Logging & Export**
-- Automatic Room database logging of all poll responses (runtime, config, device info, faults, system logs)
+- Room history for runtime samples, changed snapshots and deduplicated faults
 - 7-day auto-cleanup of runtime data
 - Export to CSV or JSON with time range selection
 - Share via Android share intent
 
 **Error Recovery**
-- Auto-reconnect when USB device is reattached (VID/PID matching)
+- Session-owned USB hotplug handling and automatic reconnect only for a unique, readable adapter serial number and port; otherwise select the adapter again
 - Circuit breaker: 5 consecutive failures → 2-second pause → retry
-- USB attach/detach event monitoring via BroadcastReceiver
+- Explicit Android USB permission grant/deny handling, real disconnect, and serialized polling/refresh/write transactions
+- Buffered frame recovery after noise, partial reads, and unrelated responses
 
 **Hardware Support**
 - Works with common USB-serial adapters: FTDI, CP210x, CH340/CH341, PL2303, CDC/ACM
@@ -79,7 +80,7 @@ echo "sdk.dir=/path/to/Android/Sdk" > local.properties
 ./gradlew installDebug
 ```
 
-Requires JDK 17+ and Android SDK with compileSdk 36.
+Requires JDK 21 (any vendor) and Android SDK 36. Java/Kotlin compilation targets Java 17. The complete Gradle 8.13 wrapper is included and verifies the distribution checksum. On Windows, use `.\gradlew.bat` in place of `./gradlew`.
 
 ### Connecting
 
@@ -89,7 +90,8 @@ Requires JDK 17+ and Android SDK with compileSdk 36.
    - Adapter RX → BMS TX
 2. Plug the adapter into your phone via USB-OTG
 3. Open the app and tap **Scan** to discover USB devices
-4. Select your adapter and tap **Connect**
+4. Select your adapter and tap **Connect**; allow USB access when Android prompts.
+5. Use **Disconnect** to stop polling and close the port before returning to device selection.
 
 ## Architecture
 
@@ -120,14 +122,14 @@ Requires JDK 17+ and Android SDK with compileSdk 36.
 │  validate    │  (attach/detach)         │
 ├──────────────┴──────────────────────────┤
 │  Data Layer                             │
-│  Room DB (5 entities, 5 DAOs)           │
+│  Room DB (5 entities, 6 DAOs)           │
 │  CSV/JSON export + FileProvider share   │
 └─────────────────────────────────────────┘
 ```
 
 - **Dependency Injection**: Hilt 2.54 with KSP
 - **Navigation**: Single-activity, Navigation Compose with 7 routes, 5-tab bottom nav
-- **Database**: Room 2.6.1 — auto-logs all poll responses, 7-day auto-cleanup
+- **Database**: Room 2.6.1 — bounded history with age and row limits
 - **Export**: CSV and JSON formatters, Android share intent via FileProvider
 - **Async**: Kotlin coroutines — `Dispatchers.IO` for serial I/O, `Dispatchers.Main` for UI
 - **Protocol**: Pure Kotlin, no Android dependencies — testable with synthetic byte arrays
@@ -152,16 +154,21 @@ cd JkBmsApp
 ./gradlew test
 
 # Run a single test class
-./gradlew test --tests "com.horse.jk_bms.protocol.ChecksumTest"
+./gradlew testDebugUnitTest --tests "com.horse.jk_bms.protocol.ChecksumTest"
 
 # Run a specific test method
-./gradlew test --tests "com.horse.jk_bms.protocol.ChecksumTest.testCalculateValidFrame"
+./gradlew testDebugUnitTest --tests "com.horse.jk_bms.protocol.ChecksumTest.testCalculateValidFrame"
 
-# Run instrumented tests (requires device/emulator)
-./gradlew connectedAndroidTest
+# Check Android API compatibility and both APK variants
+./gradlew lintDebug assembleDebug assembleRelease
+
+# Run persistence compatibility tests (requires device/emulator)
+./gradlew connectedDebugAndroidTest
 ```
 
-Protocol layer tests use synthetic byte arrays — no mocking needed. 9 test files with ~150+ tests covering `Checksum`, `FrameEncoder`, `FrameDecoder`, `FieldDecoder`, `FieldEncoder`, `ConfigParser`, `RuntimeDataParser`, `DeviceInfoParser`, and `FaultInfoParser`.
+The JVM suite also covers framed streams, session cancellation/concurrency, USB resource cleanup, and settings lifecycle. Robolectric tests simulate permission callbacks and receiver ownership on API 21, 25, and 35; physical USB behavior remains unverified.
+
+The original parser/encoder suite uses synthetic byte arrays and contains 267 tests across nine files, covering `Checksum`, `FrameEncoder`, `FrameDecoder`, `FieldDecoder`, `FieldEncoder`, `ConfigParser`, `RuntimeDataParser`, `DeviceInfoParser`, and `FaultInfoParser`.
 
 ## Tech Stack
 
@@ -180,26 +187,47 @@ Protocol layer tests use synthetic byte arrays — no mocking needed. 9 test fil
 
 ## Project Status
 
-**Working build, all features implemented, pending hardware testing.**
+**Linux automated checks pass; configuration safeguards are implemented against archived schemas. Windows CI and hardware write compatibility remain unverified.** See [the development plan](docs/development-plan-2026-09-10.md) for confirmed defects and acceptance criteria.
 
 - [x] Protocol engine (encode/decode/parse all 6 frame types)
 - [x] USB serial layer with multi-chip adapter support
 - [x] Connection and polling state machine
 - [x] All 7 UI screens with live data binding
 - [x] Configuration read/write with inline editing and validation
-- [x] Unit tests for all parsers (~150+ tests, 9 test files)
+- [x] Original protocol tests (267 tests, nine files), plus session/framing/platform/lifecycle coverage
 - [x] Room database for data logging (5 entities, 7-day auto-cleanup)
 - [x] CSV/JSON data export with Android share intent
 - [x] Error recovery (auto-reconnect, circuit breaker, stale data indicator)
 - [x] UI polish (5-tab nav, full device info, fault names, structured logs)
 - [ ] Hardware validation against real BMS
-- [ ] Instrumented tests (requires device/emulator)
-- [ ] Proguard rules for release builds
+- [x] Instrumented persistence tests and CI matrix for API 21, 25, and 35
+- [x] Release ProGuard file supplied; custom keep rules require R8/runtime evidence
+- [x] USB permission/session ownership, serialized exchanges, buffered framing, and monotonic stale status
+- [x] Archived configuration schema/validation, exact encoding, draft handling, and readback comparison
+- [ ] Hardware-confirmed write layout, ACK semantics, and controlled configuration change
 
 ## Contributing
 
-Contributions welcome. Please run `./gradlew test` before submitting PRs.
+Contributions welcome. From `JkBmsApp/`, run `./gradlew test lintDebug assembleDebug assembleRelease` before submitting PRs. Run `./gradlew connectedDebugAndroidTest` on API 21, 25, and 35 for persistence changes. GitHub Actions defines Linux/Windows build checks and the emulator matrix, retaining reports and debug APKs for 14 days. Release assembly produces an unsigned APK; it does not verify runtime behavior. See [AGENTS.md](AGENTS.md) for contributor guidance.
 
 ## License
 
 This project is provided as-is for educational and personal use. The JK-BMS protocol was reverse-engineered independently and is not affiliated with or endorsed by the BMS manufacturer.
+
+## Saved history and system logs in 1.1
+
+Choose **Export saved history** on the connection screen, or use the dashboard export button. Runtime ranges cover the last 1, 6, 24 or 72 hours. Fault exports cover all retained faults. Both include every saved session and device. Choose a trusted recipient for exported history. Cancel stops an active export. Retry is available after a failure.
+
+CSV and JSON now share one schema. Existing importers should update their column names. Each row includes an increasing database ID, a UTC timestamp with milliseconds, session and device identifiers, and unit suffixes such as `_v`, `_a`, `_ah`, `_c` and `_pct`. `active_cells` counts positive voltages. `max_volt_cell` is a separate index. Runtime wire bits are ordered from cell 1 through 32 and enable flags are Base64. Unknown legacy fields are empty in CSV and null in JSON. The timestamp records observation on the phone. Faults also carry their original RTC count, source index and local reset epoch where known.
+
+The exporter reads 256 rows per page in ID order. It excludes later inserts and aborts if cleanup removes unread records. Identity backfill may still update a row before it is read. Completed exports use unique names in the private cache. The next export removes files older than a day. Android may evict cache files earlier.
+
+Opening **Logs** requests the current system log once per screen entry. Use **Refresh** after an error or to check for newer entries. The Cells screen shows raw wire and capability flags. Faults show both the reported count and how many fit in the frame.
+
+The v3 migration clears saved Bluetooth and settings passwords. The app masks these fields, saves blank values for new snapshots and disables Android app backup. This does not change passwords on the BMS.
+
+## Automatic diagnostic reporting
+
+The configured individual-user build sends technical errors and usage events to the authenticated HTTPS receiver on DeskyTop. Reports exclude battery settings, credentials, serial numbers, exception messages, and protocol payloads. Collection can be disabled in Connection or Settings. See [receiver operations](diagnostics_server/README.md) for building the configured APK, reading recent reports, retention, and server availability requirements. Standard builds without private environment configuration remain local-only.
+
+Persistence uses Room schema v3 with upgrades from v1 and v2, session/device identity, change-only snapshots, session-scoped fault deduplication, and age/row retention across all five tables. A bounded logging worker keeps database delays off the USB transaction path; the dashboard reports incomplete logging and dropped batches. See [validation status](JkBmsApp/BUILD_STATUS.md) for evidence and remaining hardware checks.

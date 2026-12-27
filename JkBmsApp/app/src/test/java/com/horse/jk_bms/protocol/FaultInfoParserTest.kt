@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FaultInfoParserTest {
+    @Test
+    fun testAdvertisedCountCannotExceedFrameCapacity() {
+        for (count in listOf(0, 12, 13, 255)) {
+            val result = FaultInfoParser.parse(ByteArray(293).apply { this[2] = count.toByte() })
+            org.junit.Assert.assertEquals(count, result.count)
+            org.junit.Assert.assertEquals(minOf(12, count), result.records.size)
+        }
+    }
+
 
     private fun makeData(setup: (ByteArray) -> Unit): ByteArray {
         val data = ByteArray(293)

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.horse.jk_bms.connection.SessionState
 import com.horse.jk_bms.model.BmsRuntimeData
 import com.horse.jk_bms.viewmodel.DashboardViewModel
 
@@ -27,21 +28,14 @@ fun DashboardScreen(
     onDisconnect: () -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
+    val loggingStatus by viewModel.loggingStatus.collectAsState()
     val runtimeData by viewModel.runtimeData.collectAsState()
     val isConnected by viewModel.isConnected.collectAsState()
-    val lastDataTimestamp by viewModel.lastDataTimestamp.collectAsState()
-    var showExportDialog by remember { mutableStateOf(false) }
+    val dataAgeSeconds by viewModel.dataAgeSeconds.collectAsState()
+    var showExportDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
-    val isStale = lastDataTimestamp > 0 && (System.currentTimeMillis() - lastDataTimestamp) > 2000
-
-    var staleRefresh by remember { mutableStateOf(0L) }
-    LaunchedEffect(isConnected) {
-        while (isConnected) {
-            staleRefresh = System.currentTimeMillis()
-            kotlinx.coroutines.delay(1000)
-        }
-    }
-    val isStaleLive = lastDataTimestamp > 0 && (System.currentTimeMillis() - lastDataTimestamp) > 2000
+    val sessionState by viewModel.sessionState.collectAsState()
+    val isStaleLive = sessionState is SessionState.Stale || sessionState is SessionState.Recovering
 
     Scaffold(
         topBar = {
@@ -66,7 +60,7 @@ fun DashboardScreen(
                     IconButton(onClick = onDeviceInfoClick) {
                         Icon(Icons.Default.Info, "Device Info")
                     }
-                    IconButton(onClick = onDisconnect) {
+                    IconButton(onClick = { viewModel.disconnect(onDisconnect) }) {
                         Icon(Icons.Default.UsbOff, "Disconnect")
                     }
                 },
@@ -144,6 +138,8 @@ fun DashboardScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            LoggingStatusCard(loggingStatus)
+
             StatusRow("Battery Voltage", "%.2f V".format(data.batVol))
             StatusRow("Current", "%.2f A".format(data.batCurrent))
             StatusRow("Power", "%.1f W".format(data.batWatt))
@@ -152,8 +148,8 @@ fun DashboardScreen(
             StatusRow("Battery Type", data.batteryTypeLabel)
             StatusRow("Cycle Count", "${data.socCycleCount}")
 
-            if (lastDataTimestamp > 0) {
-                val elapsed = (System.currentTimeMillis() - lastDataTimestamp) / 1000
+            if (dataAgeSeconds != null) {
+                val elapsed = dataAgeSeconds ?: 0
                 val timeStr = when {
                     elapsed < 5 -> "just now"
                     elapsed < 60 -> "${elapsed}s ago"

@@ -16,10 +16,10 @@ Android app (Kotlin + Jetpack Compose) communicating with a JK-B2A20S20P BMS ove
 .\gradlew test
 
 # Run a single test class
-.\gradlew test --tests "com.horse.jk_bms.protocol.ChecksumTest"
+.\gradlew.bat testDebugUnitTest --tests "com.horse.jk_bms.protocol.ChecksumTest"
 
 # Run a single test method
-.\gradlew test --tests "com.horse.jk_bms.protocol.ChecksumTest.testCalculateValidFrame"
+.\gradlew.bat testDebugUnitTest --tests "com.horse.jk_bms.protocol.ChecksumTest.testCalculateValidFrame"
 
 # Instrumented tests (requires device/emulator)
 .\gradlew connectedAndroidTest
@@ -28,10 +28,10 @@ Android app (Kotlin + Jetpack Compose) communicating with a JK-B2A20S20P BMS ove
 .\gradlew clean
 ```
 
-Requires `local.properties` with `sdk.dir=<Android-SDK-path>` (not committed).
+Requires JDK 21 (any vendor), SDK 36, and `local.properties` with `sdk.dir=<Android-SDK-path>` (not committed).
 APK output: `app/build/outputs/apk/debug/app-debug.apk`
 
-There is no ktlint or detekt configured. There is no lint command. Verify code by running `.\gradlew test`.
+No ktlint or detekt is configured. Run `./gradlew test lintDebug assembleDebug assembleRelease`; run `./gradlew connectedDebugAndroidTest` on API 21, 25, and 35 for persistence compatibility. CI defines Linux and Windows checks.
 
 ## Project Structure
 
@@ -41,15 +41,16 @@ app/src/main/java/com/horse/jk_bms/
 │   ├── BmsConstants.kt, FrameCode.kt, Checksum.kt
 │   ├── FrameEncoder.kt, FrameDecoder.kt
 │   ├── FieldEncoder.kt, FieldDecoder.kt
-│   ├── ConfigFieldValidator.kt      # Per-field min/max rules for config writes
+│   ├── ConfigSchema.kt, ConfigFieldValidator.kt # Exact wire units, separate layouts and validation
 │   └── RuntimeDataParser, ConfigParser, DeviceInfoParser, FaultInfoParser, SystemLogParser
 ├── model/             # Data classes: BmsRuntimeData, BmsConfig, BmsDeviceInfo, BmsFaultAndLog
-├── usb/               # UsbSerialManager, UsbEventReceiver (USB attach/detach)
-├── connection/        # BmsConnection — poll cycle, StateFlows, query+write, circuit breaker, auto-log
+├── usb/               # SerialTransport, UsbSerialManager, UsbPermissionManager, UsbEventReceiver
+├── connection/        # BmsConnection — session lifecycle, serialized exchanges, polling, stale state, logging
 ├── data/
 │   ├── local/         # Room database: JkBmsDatabase, entities, DAOs, TypeConverters
-│   ├── repository/    # DataLogRepository — auto-logging + 7-day cleanup
-│   └── export/        # CsvFormatter, JsonFormatter, DataExporter (+ FileProvider share)
+│   ├── repository/    # DataLogRepository — session identity, deduplication, bounded retention
+│   └── export/        # ExportRows, DataExporter (+ FileProvider share)
+├── diagnostics/       # Bounded private journal, safe event schema, HTTPS WorkManager delivery
 ├── repository/        # BmsRepository — facade over BmsConnection for ViewModels
 ├── di/                # Hilt modules: UsbModule, DatabaseModule
 ├── viewmodel/         # @HiltViewModel, expose StateFlow (7 VMs)
@@ -59,7 +60,7 @@ app/src/main/java/com/horse/jk_bms/
     └── screen/        # Per-feature Compose screens
 ```
 
-Tests: `app/src/test/java/com/horse/jk_bms/protocol/` (9 test files, ~150+ tests)
+Tests mirror source packages under `app/src/test/java/com/horse/jk_bms/`. The original parser/encoder suite has 267 tests; additional suites cover framed streams, sessions, platform behavior, and viewmodels.
 
 ## Architecture
 
@@ -69,8 +70,11 @@ Clean layered architecture — each layer only depends on layers below:
 - **DI**: Hilt with KSP. `@HiltAndroidApp` on `JkBmsApp.kt`, `@AndroidEntryPoint` on `MainActivity`, `@HiltViewModel` on all VMs.
 - **Navigation**: Single `MainActivity` → `AppNavHost` → 7 `Screen` routes via navigation-compose.
 - **State**: `StateFlow<T>` for VM state, `SharedFlow<T>` for one-shot events.
-- **Async**: `Dispatchers.IO` for heavy operations, `Dispatchers.Main` for UI.
-- **Database**: Room with 5 entities, auto-logs every poll response, 7-day cleanup every ~600 polls.
+- **Async**: `Dispatchers.IO` for transport and closing ports, `Dispatchers.Main` for permission dialogs/UI. Cancellation must propagate; shutdown joins cancelled session work before closing the port.
+- **Ownership**: `BmsConnection` owns hotplug collection beyond navigation and creates a child scope and transaction mutex per connection. Route all polls, refreshes, and writes through that mutex.
+- **Reception**: `FramedExchange` uses a monotonic deadline and bounded `FrameStreamDecoder`; do not assume echoed counters.
+- **Reconnect**: Require a unique matching readable adapter serial number and port. Manual disconnect clears reconnect intent.
+- **Database**: Room schema v3 with exported migration fixtures, session/device identity, change-only snapshots and session-scoped fault deduplication. A bounded worker logs independently of USB; age/row retention runs every five minutes.
 - **Export**: CSV + JSON formatters, FileProvider share intent.
 
 ## Code Style
@@ -118,7 +122,8 @@ Full spec: `../protocol-complete.md`
 
 - Every frame is exactly **300 bytes**: `55 AA EB 90` header (4B) + frame code (1B) + counter (1B) + data (293B) + sum8 checksum (1B)
 - Host sends all-zeros 300-byte query → BMS responds with data frame of same frame code
-- Config write: frame code `0x04` with values in 293-byte data, BMS echoes back
+- Config write: frame code `0x04`; require reviewed baseline, complete validation, and matching readback. ACK payload stays opaque; format and counter semantics require hardware evidence.
+- Read/write tails differ: discharge undertemperature at read 290–291, write 281–282. Never copy read enable flags into writes. Preserve raw integer units when copying parsed configurations.
 - All multi-byte values are **little-endian** with scale factors (0.001 for mV/mA, 0.1 for deci-degrees)
 - Frame codes: `0x01`=config read, `0x02`=runtime, `0x03`=device info, `0x04`=config write, `0x05`=sys log, `0x06`=faults
 - Polling cycle: Runtime → Config → DeviceInfo → Faults, 100ms gap between queries
@@ -133,10 +138,11 @@ Full spec: `../protocol-complete.md`
 ## Testing Conventions
 
 - Protocol tests use synthetic byte arrays — no mocking needed for pure parsing logic
-- Use JUnit 4 (`org.junit.Test`), MockK, kotlinx-coroutines-test, Turbine
+- Use JUnit 4 (`org.junit.Test`), MockK, kotlinx-coroutines-test, Turbine, and Robolectric for Android permission/lifecycle behavior
 - Test location mirrors source: `app/src/test/java/com/horse/jk_bms/...`
 - Test class naming: `<ClassUnderTest>Test` (`ChecksumTest`, `FrameDecoderTest`)
-- 9 test files: ChecksumTest, FrameDecoderTest, FrameEncoderTest, FieldDecoderTest, FieldEncoderTest, ConfigParserTest, RuntimeDataParserTest, DeviceInfoParserTest, FaultInfoParserTest
+- Additional suites live in `connection/`, `usb/`, and `viewmodel/`; device tests in `app/src/androidTest/` cover persistence and native lifecycle.
+- Original protocol tests: ChecksumTest, FrameDecoderTest, FrameEncoderTest, FieldDecoderTest, FieldEncoderTest, ConfigParserTest, RuntimeDataParserTest, DeviceInfoParserTest, FaultInfoParserTest
 
 ## Dependencies (key)
 

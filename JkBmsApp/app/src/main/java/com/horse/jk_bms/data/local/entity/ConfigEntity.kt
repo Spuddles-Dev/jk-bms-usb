@@ -1,13 +1,18 @@
 package com.horse.jk_bms.data.local.entity
 
+import androidx.room.ColumnInfo
+import androidx.room.Index
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.horse.jk_bms.model.BmsConfig
 
-@Entity(tableName = "config")
+@Entity(tableName = "config", indices = [Index(value = ["timestamp"]), Index(value = ["sessionId", "deviceId", "id"])])
 data class ConfigEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val timestamp: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "'legacy'") val sessionId: String = "legacy",
+    @ColumnInfo(defaultValue = "'unknown'") val deviceId: String = "unknown",
+    @ColumnInfo(defaultValue = "''") val wireValues: String = "",
     val volSmartSleep: Float,
     val volCellUV: Float,
     val volCellUVPR: Float,
@@ -56,6 +61,7 @@ data class ConfigEntity(
 )
 
 fun BmsConfig.toEntity(): ConfigEntity = ConfigEntity(
+    wireValues = com.horse.jk_bms.protocol.ConfigSchema.fields.joinToString(",") { "${it.name}=${it.raw(this)}" },
     volSmartSleep = volSmartSleep,
     volCellUV = volCellUV,
     volCellUVPR = volCellUVPR,

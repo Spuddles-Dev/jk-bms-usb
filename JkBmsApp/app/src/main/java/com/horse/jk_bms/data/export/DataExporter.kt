@@ -1,96 +1,79 @@
 package com.horse.jk_bms.data.export
 
-import com.horse.jk_bms.data.local.entity.FaultRecordEntity
-import com.horse.jk_bms.data.local.entity.RuntimeDataEntity
-import com.horse.jk_bms.data.repository.DataLogRepository
+import com.horse.jk_bms.data.local.JkBmsDatabase
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.io.IOException
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class ExportFormat { CSV, JSON }
+enum class ExportFormat(val mime: String) { CSV("text/csv"), JSON("application/json") }
 
 @Singleton
-class DataExporter @Inject constructor(
-    private val dataLogRepository: DataLogRepository,
-) {
-    private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+class DataExporter @Inject constructor(private val db: JkBmsDatabase) {
+    suspend fun exportRuntimeData(fromTimestamp: Long, format: ExportFormat, outputDir: File): File {
+        val dao = db.runtimeDataDao()
+        return export(outputDir, "runtime", format, ExportRows.runtimeHeader, dao::lastId,
+            { dao.exportCount(fromTimestamp, it) }, { after, end -> dao.page(fromTimestamp, after, end) },
+            { it.id }, ExportRows::runtime)
+    }
 
-    suspend fun exportRuntimeData(
-        fromTimestamp: Long,
+    suspend fun exportFaults(outputDir: File, format: ExportFormat): File {
+        val dao = db.faultDao()
+        return export(outputDir, "faults", format, ExportRows.faultHeader, dao::lastId,
+            dao::exportCount, dao::page, { it.id }, ExportRows::fault)
+    }
+
+    private suspend fun <T> export(
+        directory: File,
+        kind: String,
         format: ExportFormat,
-        outputDir: File,
+        header: List<String>,
+        lastId: suspend () -> Long?,
+        count: suspend (Long) -> Int,
+        page: suspend (Long, Long) -> List<T>,
+        id: (T) -> Long,
+        values: ExportRows.(T) -> List<Any?>,
     ): File = withContext(Dispatchers.IO) {
-        val entities = dataLogRepository.getRuntimeDataRange(fromTimestamp)
-        val dateStr = dateFormat.format(Date(fromTimestamp))
-        val content = when (format) {
-            ExportFormat.CSV -> CsvFormatter.formatRuntimeData(entities)
-            ExportFormat.JSON -> JsonFormatter.formatRuntimeData(entities)
+        val (end, expected) = db.withTransaction {
+            val last = lastId() ?: 0L
+            last to count(last)
         }
-        val ext = when (format) {
-            ExportFormat.CSV -> "csv"
-            ExportFormat.JSON -> "json"
-        }
-        val file = File(outputDir, "jk-bms-runtime-$dateStr.$ext")
-        file.writeText(content)
-        file
-    }
-
-    suspend fun exportFaults(
-        outputDir: File,
-        format: ExportFormat,
-    ): File = withContext(Dispatchers.IO) {
-        val entities = dataLogRepository.getAllFaults()
-        val dateStr = dateFormat.format(Date())
-        val ext = when (format) {
-            ExportFormat.CSV -> "csv"
-            ExportFormat.JSON -> "json"
-        }
-        val file = File(outputDir, "jk-bms-faults-$dateStr.$ext")
-        when (format) {
-            ExportFormat.CSV -> file.writeText(formatFaultsCsv(entities))
-            ExportFormat.JSON -> file.writeText(formatFaultsJson(entities))
-        }
-        file
-    }
-
-    private fun formatFaultsCsv(entities: List<FaultRecordEntity>): String {
-        val sb = StringBuilder()
-        sb.appendLine("timestamp,log_code,max_vol_cell,min_vol_cell,cell_max_v,cell_min_v,bat_v,bat_a,soc_remain,soc_full,max_temp,min_temp,mos_temp")
-        for (e in entities) {
-            sb.appendLine(
-                "${e.timestamp},${e.logCode},${e.maxVolCellNo},${e.minVolCellNo}," +
-                "${e.volCellMax},${e.volCellMin},${e.volBat},${e.curBat}," +
-                "${e.socCapRemain},${e.socFullChargeCap},${e.maxTemp},${e.minTemp},${e.tempMos}"
-            )
-        }
-        return sb.toString()
-    }
-
-    private fun formatFaultsJson(entities: List<FaultRecordEntity>): String {
-        val arr = org.json.JSONArray()
-        for (e in entities) {
-            val obj = org.json.JSONObject().apply {
-                put("timestamp", e.timestamp)
-                put("log_code", e.logCode)
-                put("max_vol_cell", e.maxVolCellNo)
-                put("min_vol_cell", e.minVolCellNo)
-                put("cell_max_v", e.volCellMax)
-                put("cell_min_v", e.volCellMin)
-                put("bat_v", e.volBat)
-                put("bat_a", e.curBat)
-                put("soc_remain", e.socCapRemain)
-                put("soc_full", e.socFullChargeCap)
-                put("max_temp", e.maxTemp)
-                put("min_temp", e.minTemp)
-                put("mos_temp", e.tempMos)
+        directory.mkdirs()
+        val cutoff = System.currentTimeMillis() - 86_400_000L
+        directory.listFiles()?.filter { it.name.startsWith("jk-bms-") && it.lastModified() < cutoff }
+            ?.forEach { it.delete() }
+        val name = "jk-bms-$kind-" + UUID.randomUUID()
+        val temp = File(directory, "$name.part")
+        val file = File(directory, "$name." + format.name.lowercase())
+        try {
+            temp.bufferedWriter().use { writer ->
+                val rows = ExportRows(writer, header, format)
+                var after = 0L
+                var written = 0
+                while (after < end) {
+                    currentCoroutineContext().ensureActive()
+                    val items = page(after, end)
+                    if (items.isEmpty()) break
+                    for (item in items) {
+                        rows.write(rows.values(item))
+                        after = id(item)
+                        written++
+                    }
+                }
+                if (written != expected) throw IOException("History changed during export. Please retry.")
+                rows.finish()
             }
-            arr.put(obj)
+            currentCoroutineContext().ensureActive()
+            if (!temp.renameTo(file)) throw IOException("Could not save export")
+            file
+        } finally {
+            temp.delete()
         }
-        return arr.toString(2)
     }
 }

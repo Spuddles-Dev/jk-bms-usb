@@ -1,6 +1,8 @@
 # Project audit and development plan
 
-Reviewed 10 September 2026 at commit f7fb5e6. Scope: Android build setup, protocol/models, USB/session lifecycle, configuration editing and writes, Compose screens, Room logging, exports, and existing tests. This document is the deliverable; application code has not been changed.
+Continue with the [software completion checklist](software-completion.md) for Phase 5 and the parts of Phase 6 that can run without physical devices.
+
+Reviewed 10 September 2026 at commit f7fb5e6. Scope: Android build setup, protocol/models, USB/session lifecycle, configuration editing and writes, Compose screens, Room logging, exports, and existing tests. The audit below describes that original snapshot; subsequent implementation and validation are recorded under Implementation progress at the end.
 
 The project has useful separation between protocol, transport, persistence, and UI, and substantial protocol unit coverage. The next development cycle should focus on reliable connection ownership and trustworthy configuration writes. The current implementation does not support the README's claims of verified writes and complete recovery.
 
@@ -133,3 +135,72 @@ Total initial estimate: 14–25 engineering days, plus hardware discovery/access
 **Release decision**
 
 A monitoring preview should require phases 1–2, correct stale-state behavior, and successful read-only hardware validation. A release that permits configuration writes should additionally require phase 3's protocol, validation, transaction, and readback evidence. Broader release should require bounded logging, working export/Logs flows, and the minified release/device checks. Hardware uncertainty is a tracked dependency and must remain explicit in compatibility claims.
+
+
+## Implementation progress
+
+### Phase 1 — build and compatibility baseline
+
+Implemented the next development package on Linux:
+
+- **F01:** Regenerated the complete Gradle 8.13 wrapper from the checksum-verified distribution, restored executable permissions, allowed only the wrapper JAR through the ignore rule, and pinned the distribution SHA-256. Added Git attributes for platform-appropriate launcher line endings. Verified the JAR against Gradle's published checksum.
+- **F16:** Replaced API-26-only `java.util.Base64` with `android.util.Base64.NO_WRAP`, preserving the standard alphabet, padding, and unwrapped stored representation. Six instrumented tests cover legacy fixtures, SQLite text reads, all byte values, padding/frame lengths, long output, and invalid padding. No schema migration was introduced.
+- Standardized the daemon requirement on installed JDK 21 from any vendor, keeping Java/Kotlin compilation targets at 17. Removed vendor-specific daemon download criteria and reconciled contributor/setup documentation.
+- Supplied the referenced, intentionally empty ProGuard file. Default Android and dependency consumer rules are sufficient for the checked release assembly; runtime verification remains separate.
+- Added AndroidJUnitRunner and test dependencies. Added a SHA-pinned GitHub Actions workflow for Linux/Windows builds and API 21/25/35 emulator tests, retaining reports and debug APKs for 14 days.
+
+**Verified locally:** 267 unit tests passed in debug and the same 267 passed in release; lint passed with zero errors, 19 warnings and one hint; debug, minified unsigned release, and instrumentation APKs assembled. The six converter tests passed without failures, errors, or skips on each of API 21 (Android 5.0.2), API 25 (7.1.1), and API 35 (15). A clean source copy without project-local SDK settings or generated outputs also passed unit tests, lint, and both APK builds, using `ANDROID_HOME` and the shared dependency cache. Workflow syntax passed actionlint 1.7.12. See `../JkBmsApp/BUILD_STATUS.md` for commands and report locations.
+
+**Remaining phase-1 acceptance:** Run the checked-in workflow on GitHub and confirm the Windows build from a fresh checkout. These changes have not been pushed and hosted CI has not executed. Linux verification does not establish Windows behavior.
+
+**Next development package:** Phase 2, covering USB permission grant/deny, session-owned hotplug and disconnect, serialized transactions, buffered frame recovery, and exception-safe resource cleanup (F06–F09 and the USB portion of F13). Configuration and hardware findings remain unresolved; the Base64/build work does not establish configuration write correctness or physical device compatibility.
+
+
+### Phase 2 — USB session and framing package
+
+Implemented and validated the next software batch:
+
+- **F06:** Introduced injectable `SerialTransport` and `SessionRuntime`. Each connection owns a child coroutine scope, counter, receive buffer, and transaction mutex. Polls, refreshes, and writes use the same queue. Cancellation propagates; disconnect and replacement join pending work before closing resources, including cancellation during replacement. Port closing runs on IO. The generic query API rejects configuration-write requests.
+- **F07:** Added explicit permission checks and a package-scoped, per-request permission callback. Grant/deny, wrong-device events, detach, timeout, request failure, and caller cancellation are handled; temporary receivers and pending intents are cleaned up. Robolectric covers callbacks on API 21/25/35. Physical Android permission dialogs still require an adapter test.
+- **F08:** Moved hotplug collection to the application-owned connection service, beyond connection-screen navigation. The dashboard closes the session before navigating; detach clears telemetry and settings drafts. Manual disconnect disables reconnect. Automatic reconnect requires a unique matching readable serial number, VID/PID, and port; missing permission/serial or ambiguous identity requires explicit selection. The event listener remains responsive during reconnect permission waits.
+- **F09:** Added a bounded streaming decoder and monotonic exchange deadline. Fragmented headers, partial timeouts with late tails, corrupt/noisy input, back-to-back frames, and unrelated response types recover without competing readers. Complete frames already buffered before a query are not reused as its response. Without verified counter semantics, a delayed same-code response arriving after a new request still cannot be conclusively correlated; capture-based protocol work remains necessary.
+- **F13:** USB open/parameter/DTR/RTS failures close partially acquired resources. Logging failures emit recoverable errors instead of escaping background launches; cancelled session logging is joined during shutdown. Storage retention/deduplication and broader persistence state remain phase-4 work.
+- **F11 and session-related F10 behavior:** The dashboard observes monotonic data age and stale/recovery state, so warnings and elapsed labels advance without fresh telemetry or wall-clock assumptions. Settings discard previous-device drafts on session end and clear the busy indicator when writes are cancelled. Full raw-input/draft reconciliation remains phase 3.
+
+**Validation:** All 335 JVM tests passed in both debug and release with zero failures/errors/skips. The total includes the original 267 tests and 68 additional executed checks, including parameterized Android simulations. Lint passed with zero errors, 20 version/icon warnings, and no hints. Debug, minified unsigned release, and instrumentation APKs assembled. All eight native persistence/lifecycle tests passed on API 21 (Android 5.0.2), API 25 (7.1.1), and API 35 (15), including receiver registration/cleanup and activity recreation. Reports are under the ignored `JkBmsApp/app/build/reports/session/` directory. Workflow syntax and diff checks passed.
+
+**Remaining evidence:** Physical adapter/BMS permission and hotplug testing, on-wire framing/ACK/counter captures, Windows CI, and minified-release device validation remain outstanding. Application-owned session lifetime does not provide a foreground service or guarantee monitoring after process termination. This batch does not establish configuration-write compatibility: ACK payload interpretation, readback verification, downlink offsets, and field validation remain unresolved.
+
+**Next batch:** Phase 3 — reconcile separate read/write layouts, use exact validated numeric conversion, validate every writable field at the transport boundary, model raw input/dirty fields, and implement evidence-backed ACK handling with readback comparison. Preserve the new session queue and cancellation guarantees while doing so.
+
+### Phase 3 — Configuration software safeguards (12 September 2026)
+
+Implemented against the archived protocol; hardware acceptance remains open:
+
+- **F02:** Added a shared typed `ConfigSchema` with distinct read/write offsets. Writes put discharge undertemperature at 281–282, omit read-only enable flags, and zero reserved 283–292. Corrected the contradictory protocol prose. Independent synthetic read/downlink fixtures include distinct tail bytes and a capacity value beyond Float precision; they are explicitly not captures.
+- **F03:** Every numeric field and resistance element has an archived range and exact wire-unit rule. Validation rejects nonfinite values, unsigned underflow, fractional integer input, sub-unit precision, wrong array lengths, invalid switches, and inconsistent protection/recovery ordering. Encoder and connection boundaries validate; callers must supply the reviewed baseline. Read-only enable flags cannot be modified.
+- **F04:** Parsed models retain integer wire units. Copies preserve untouched values; exact decimal input updates the relevant raw units, including values not exactly representable as Float. Config equality/hash now account for array contents and retained wire values. Transactions detach caller-owned arrays before suspension.
+- **F05:** One session transaction reads and compares the baseline, writes, requires frame code 0x04, then reads frame 0x01 and compares every writable field and multiplex bit. ACK payloads remain opaque. Stale baselines abort before writing; malformed/unrelated ACKs, read failures, and mismatched readback never report success. Post-write errors explicitly report an unverified outcome because settings may have been applied.
+- **F10:** Settings own raw input, wire-based dirty fields, external-change conflicts, and an immutable reviewed snapshot. Empty/sign-only/malformed text blocks submission. Dot and comma decimal separators work without locale formatting. Polls refresh clean fields and invalidate stale confirmation; Reset adopts the latest snapshot. Input and duplicate submission are disabled during writes. Session end clears drafts and prevents old write completions from updating a new session.
+
+**Software validation:** 355 JVM tests passed in each debug/release variant, with no failures, errors, or skips. `lintDebug` passed with zero errors and 20 warnings. Debug, minified release, and instrumentation APK assembly passed. Native settings checks exercise clearing a field, disabled review, exact confirmation text, and duplicate-write prevention alongside the existing persistence/lifecycle suite. All ten native tests passed on API 21, 25, and 35. Device results and screenshot locations are recorded in `JkBmsApp/BUILD_STATUS.md`.
+
+**Still required for phase-3 hardware acceptance:** Confirm the archived layout, signed tail values, reserved-byte policy, firmware-specific ranges, ACK/error payload semantics, and counter/correlation behavior using vendor/device captures. Test a controlled write, readback, and preservation of untouched fields on the actual BMS. Matching a frame code cannot distinguish a late same-code response without established device correlation semantics. Synthetic and emulator checks do not establish hardware compatibility. Windows CI and minified-release runtime testing also remain pending.
+
+**Next independent software batch:** Phase 4 — deduplicate repeated fault histories, persist configuration/device snapshots on change, implement retention across all tables, and add session/device identity, indexes, migration tests, and observable logging failures (F12–F13). Keep hardware validation as a parallel evidence dependency rather than marking it complete.
+
+### Phase 4 — Persistence and remote diagnostics (13 September 2026)
+
+- **F12:** Added session/device identity to all five tables, change-only config/device/system snapshots, exact config wire values, and fault deduplication by session, source index, RTC epoch, and record content. Initial reported identity backfills early rows atomically; a changed known device does not relabel old records. Repeated fault windows no longer multiply rows. Reconnects deliberately start separate histories; hardware index/reset semantics remain unverified.
+- Exported Room v1/v2 schemas and added a non-destructive migration with timestamp/session indexes. Legacy rows retain their values and duplicate faults; identity is explicitly `legacy`/`unknown`.
+- **F13:** Moved database work into a bounded per-session queue. Slow storage cannot block USB polling. Failures remain visible by category until that category succeeds; queue overflow and cancelled work count as dropped batches. The dashboard reports incomplete logging.
+- Retention runs on connection start and independently every five minutes, pruning all five tables atomically by seven-day age and row caps (runtime 1,000,000; config/device/system 10,000 each; faults 50,000). Row caps may shorten retained history; counts can temporarily exceed caps between maintenance runs.
+- Added bounded private diagnostic journaling, safe event fields, crash delegation, opt-out controls, and HTTPS WorkManager retries. The deployed receiver uses separate upload/read keys, idempotent acknowledgements, allowed-field validation, and bounded SQLite retention. Operational instructions and report-reading commands are in `diagnostics_server/README.md`.
+
+**Remaining work:** Physical BMS acceptance, Windows/hosted CI and minified release runtime checks remain open. Phase 5 should address paged/streamed exports, device/session metadata and units, repeatable export state, and the Logs loading/error/empty flow. Remote reporting provides access to technical reports; it does not constitute continuous human/agent monitoring or automatic repair deployment.
+
+**Phase-4 validation:** 376 JVM tests passed per debug/release variant; 21 native tests passed per API 21/25/35, including actual server uploads. Seven Python receiver tests passed. Lint has zero errors and 25 warnings; debug and minified release builds pass. Detailed evidence and limitations are in `JkBmsApp/BUILD_STATUS.md`.
+
+## Version 1.1 software handoff
+
+Phase 5 and the local software checks from Phase 6 are implemented. See [the checklist](software-completion.md) and [validation record](../JkBmsApp/BUILD_STATUS.md#version-11-software-validation). The app exports saved history while disconnected. Room v3 retains runtime diagnostic bits and removes stored passwords. Export headers changed, so update existing importers. The release smoke build uses a test key. Hosted Windows/Linux CI awaits publication. Physical acceptance remains open.
